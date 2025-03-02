@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fadingEdge="none">
+
+
+    <!-- <LinearLayout -->
+     <ru.artyom.thebudsapp.puservice.DraggableLayout
+        android:id="@+id/popup_content"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginStart="@dimen/popup_margin_hor"
+        android:layout_marginTop="@dimen/popup_margin_top"
+        android:layout_marginEnd="@dimen/popup_margin_hor"
+        android:layout_marginBottom="@dimen/popup_margin_bottom"
+        android:background="@drawable/background_rounded"
+        android:orientation="vertical"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <TextView
+            android:id="@+id/device_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAlignment="center"
+            android:textAppearance="?android:attr/windowTitleStyle"
+            android:textSize="24sp" />
+
+         <FrameLayout
+             android:id="@+id/visual_appearance"
+             android:layout_width="match_parent"
+             android:layout_height="168dp">
+
+         </FrameLayout>
+
+     </ru.artyom.thebudsapp.puservice.DraggableLayout>
+    <!--</LinearLayout> -->
+
+
+</androidx.constraintlayout.widget.ConstraintLayout>

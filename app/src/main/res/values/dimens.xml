@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="padding_smallest">4dp</dimen>
+    <dimen name="padding_small">8dp</dimen>
+    <dimen name="padding_medium">16dp</dimen>
+    <dimen name="padding_big">32dp</dimen>
+    <dimen name="padding_bigger">48dp</dimen>
+
+    <dimen name="popup_height">200dp</dimen>
+    <dimen name="popup_width">400dp</dimen>
+    <dimen name="popup_margin_hor">8dp</dimen>
+    <dimen name="popup_margin_bottom">8dp</dimen>
+    <dimen name="popup_margin_top">460dp</dimen>
+
+</resources>

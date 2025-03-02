@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">thebudsapp</string>
+
+    <string name="label_Home">Служба</string>
+    <string name="label_Settings">Настройки</string>
+    <string name="label_Tuning">Тюнинг</string>
+
+    <string name="ButtonOff">Служба выключена</string>
+    <string name="ButtonOn">Служба включена</string>
+
+    <string name="Earbuds">Наушники</string>
+
+    <string name="ColorPopUp">Цвет PopUp</string>
+    <string name="ScalePopUp">Масштаб PopUp</string>
+    <string name="OpacityPopUp">Непрозрачность PopUp</string>
+    <string name="SpeedAnimPopUp">Непрозрачность PopUp</string>
+
+    <string name="Connect">\u0020подключены к устройству</string>
+    <string name="title_activity_main">MainActivity</string>
+
+
+</resources>
