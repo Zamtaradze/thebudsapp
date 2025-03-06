@@ -18,5 +18,7 @@
     <string name="Connect">\u0020подключены к устройству</string>
     <string name="title_activity_main">MainActivity</string>
 
+    <string name="PingServer">Проверка соединения с сервером</string>
+
 
 </resources>

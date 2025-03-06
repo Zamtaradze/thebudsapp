@@ -220,7 +220,7 @@ fun BudsAppNavHost(
             mHomeScreen(Screen.HomeScreen, serviceStarted,launchDemo, toogleService)
         }
         composable(Screen.SettingsScreen.route) {
-            mSettingsScreen(Screen.SettingsScreen)
+            mSettingsScreen(/*Screen.SettingsScreen*/budsAppUIState)
         }
         composable(Screen.TuningScreen.route) {
             mTuningScreen(budsAppUIState)

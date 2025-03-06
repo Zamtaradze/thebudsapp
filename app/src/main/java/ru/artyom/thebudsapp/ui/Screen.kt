@@ -67,6 +67,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import ru.artyom.thebudsapp.R
+import ru.artyom.thebudsapp.data.RestType
+import ru.artyom.thebudsapp.data.SettingsTypes
 import ru.artyom.thebudsapp.data.TuneParams
 import ru.artyom.thebudsapp.data.tuneTypes
 import ru.artyom.thebudsapp.ui.navigation.Screen
@@ -95,7 +97,7 @@ fun mHomeScreen( curScreen: Screen,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(450.dp))
-            Text(text = "Будьте уверены, что даны необходимые разрешения для службы")
+            Text(text = "Будьте уверены, что даны необходимые разрешения для службы")//TODO: заменить через стринги
             Button(
                 modifier = Modifier
                     //.background(buttonColor)
@@ -134,18 +136,48 @@ fun mHomeScreen( curScreen: Screen,
 }
 
 @Composable
-fun mSettingsScreen(curScreen: Screen){
-    //paintTopAppBar(curScreen = curScreen)
-    Column(
-        verticalArrangement = Arrangement.Top,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 50.dp)
-    )
-    {
-
-
-
+fun mSettingsScreen(/*curScreen: Screen*/appUiState: appUiState){
+//    //paintTopAppBar(curScreen = curScreen)
+//    Column(
+//        verticalArrangement = Arrangement.Top,
+//        modifier = Modifier
+//            .fillMaxWidth()
+//            .padding(horizontal = 50.dp)
+//    )
+//    {
+//        Row(
+//            modifier = Modifier
+//                .padding(
+//                    start = dimensionResource(R.dimen.padding_small),
+//                    top = dimensionResource(R.dimen.padding_medium),
+//                    bottom = dimensionResource(R.dimen.padding_medium),
+//                    end = dimensionResource(R.dimen.padding_small)
+//                )
+//                .fillMaxWidth(),
+//            horizontalArrangement = Arrangement.SpaceBetween,
+//            verticalAlignment = Alignment.CenterVertically
+//        ) {
+//                //Spacer(modifier = Modifier.Companion.size(10.dp))
+//                //ExpandableContent(content.group,isExpanded = content.expandState)
+//            }
+//        }
+//    }
+    var value by remember {mutableStateOf(false)}
+    LazyColumn(modifier= Modifier
+        .fillMaxSize()
+        .padding(
+            horizontal = dimensionResource(id = R.dimen.padding_medium),
+            vertical = dimensionResource(id = R.dimen.padding_medium)
+        )
+    ) {
+        items(SettingsTypes){ content->
+            ExpandableMenuList(paramlist = content.group,
+                sectionName = content.title,
+                isExpanded = content.expandState,
+                appUiState = appUiState)
+            //Spacer(modifier = Modifier.Companion.size(10.dp))
+            //ExpandableContent(content.group,isExpanded = content.expandState)
+        }
     }
 }
 
@@ -338,6 +370,15 @@ fun SelectionDialog(specificParam: TuneParams<Any>, showDialogState: MutableStat
                             }
                         }
                     }
+                    is RestType -> {
+                        TextField(
+                            value =   "Здесь должно быть что-то что покажет результат запроса",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            onValueChange = {})
+//                            onValueChange = { newValue ->
+//                                (specificParam.specificParam as MutableState<String>).value = newValue;
+//                            })
+                    }
                 }
             }//
         }
@@ -436,7 +477,13 @@ fun ExpandableContent(paramlist: List<TuneParams<Any>>,
                                         }
                                     }
                                 }
-
+                            }
+                            is RestType -> {
+                                Box(modifier = Modifier.clickable {
+                                    showDialogStates[index].value = true;
+                                }) {
+                                    Text(text = (param.specificParam as RestType).title)
+                                }
                             }
                         }
                     }

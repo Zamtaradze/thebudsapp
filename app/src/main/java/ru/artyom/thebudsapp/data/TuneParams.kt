@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 
 data class TuneParams<T> (val title: String, val id: Int, var specificParam: T)
 
-
+//TODO:
 val ColumnPopUpParams:List<TuneParams<Any>> = listOf(
     TuneParams("PopUp Цвет", 18, mutableStateOf(Color.White)),
     TuneParams("PopUp Масштаб", 19, mutableStateOf(1)),
@@ -29,3 +29,13 @@ var tuneTypes = listOf(
     ParamGroups(1, "PopUp Параметры", ColumnPopUpParams, mutableStateOf(true)),
     ParamGroups(2, "Другие Параметры", OtherParams, mutableStateOf(true)),
     )
+
+//==========================
+var PingServerResults:List<TuneParams<Any>> = listOf(
+    TuneParams("Проверить GET запрос", 32, RestType.GET),
+    TuneParams("Проверить POST запрос", 33, RestType.POST),
+)
+
+var SettingsTypes = listOf(
+    ParamGroups(1, "Проверить соединение с сервером", PingServerResults, mutableStateOf(true)),
+)
