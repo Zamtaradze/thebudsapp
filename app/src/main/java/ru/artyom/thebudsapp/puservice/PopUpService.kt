@@ -23,7 +23,6 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
-import androidx.customview.widget.ViewDragHelper
 import ru.artyom.thebudsapp.R
 import ru.artyom.thebudsapp.data.deviceObject
 import ru.artyom.thebudsapp.data.knownDeviceList
@@ -40,8 +39,6 @@ class PopUpService : Service() {
 
     //пока что просто в виде дефайна
     private /*lateinit*/ var visualAppearanceChoice = "image"
-    //private lateinit var visualAppearanceViews
-    private lateinit var overlayViewDragHelper : ViewDragHelper
 
 
     private var TAG = "MyApp";
@@ -111,6 +108,51 @@ class PopUpService : Service() {
         unregisterReceiver(BluetoothCallback)
     }
 
+    private fun buildKillPopUpAction(): () -> Unit = {
+        if (::overlayView.isInitialized && overlayView.isAttachedToWindow) {
+            overlayView.visibility = View.GONE
+            windowManager.removeView(overlayView)
+        }
+    }
+
+    private fun bindDismissBehavior(draggableLayout: DraggableLayout, killPopUp: () -> Unit) {
+        draggableLayout.setOnEndAction(killPopUp)
+
+        overlayView.setOnTouchListener { _, event ->
+            if (event == null) {
+                return@setOnTouchListener false
+            }
+
+            if (
+                event.actionMasked == MotionEvent.ACTION_DOWN &&
+                !isTouchInsideView(event.x, event.y, draggableLayout)
+            ) {
+                draggableLayout.dismiss()
+                return@setOnTouchListener true
+            }
+
+            false
+        }
+    }
+
+    private fun isTouchInsideView(touchX: Float, touchY: Float, targetView: View): Boolean {
+        val left = targetView.x
+        val top = targetView.y
+        val right = left + targetView.width
+        val bottom = top + targetView.height
+        return touchX in left..right && touchY in top..bottom
+    }
+
+    private fun animatePopupEntrance(draggableLayout: DraggableLayout, durationMs: Long) {
+        draggableLayout.alpha = 0f
+        draggableLayout.translationY = resources.displayMetrics.density * 48f
+        draggableLayout.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(durationMs)
+            .start()
+    }
+
     protected fun showPopUpDialog(device: BluetoothDevice) {
         /*windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val layoutInflater = getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
@@ -130,13 +172,8 @@ class PopUpService : Service() {
         dynamicFrame = overlayView.findViewById(R.id.visual_appearance)
 
 
-        val killPopUp: Runnable = Runnable() {
-            //overlayView.
-            overlayView.visibility = View.GONE
-            windowManager.removeView(overlayView)
-        }
-
-        draggableLayout.setOnEndAction { killPopUp }
+        val killPopUp = buildKillPopUpAction()
+        bindDismissBehavior(draggableLayout, killPopUp)
 
 
         deviceNameTextView = overlayView.findViewById(R.id.device_name)
@@ -188,45 +225,15 @@ class PopUpService : Service() {
         }
 
         val layoutParams = WindowManager.LayoutParams(
-            //WindowManager.LayoutParams.WRAP_CONTENT,
-            //WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT
         )
 
-        //overlayView.setVisibility(View.INVISIBLE)
-        overlayView.alpha=0.0f
         windowManager.addView(overlayView, layoutParams)
-        //overlayView.startAnimation(enterAnimation)
-        overlayView.animate()
-            .alpha(1.0f)
-            .translationY(-100f)
-            .setDuration(250)
-            .start()
-
-
-
-        overlayView.setOnTouchListener(object : View.OnTouchListener{
-            override fun onTouch(v: View?, event: MotionEvent?): Boolean {
-                if(event?.action == MotionEvent.ACTION_DOWN){
-                    //overlayView.startAnimation(exitAnimation)
-                    //overlayView.setVisibility(View.INVISIBLE)
-                    overlayView.animate()
-                        .alpha(0.0f)
-                        .translationY(100f)
-                        .setDuration(250)
-                        .withEndAction(killPopUp)
-                        .start()
-
-                    //windowManager.removeView(overlayView)
-                    //View.GONE
-                    //stopSelf()
-                    return true
-                }
-                return false
-            }
-        })
+        animatePopupEntrance(draggableLayout, 250)
     }
 
     protected fun demoPopUpDialog() {
@@ -241,15 +248,9 @@ class PopUpService : Service() {
         val draggableLayout = overlayView.findViewById(R.id.popup_content) as DraggableLayout
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         dynamicFrame = overlayView.findViewById(R.id.visual_appearance)
-        val contentHeight = 200
 
-        val killPopUp: Runnable = Runnable() {
-            //overlayView.
-            //overlayView.
-            overlayView.visibility = View.GONE
-            windowManager.removeView(overlayView)
-        }
-        draggableLayout.setOnEndAction { killPopUp }
+        val killPopUp = buildKillPopUpAction()
+        bindDismissBehavior(draggableLayout, killPopUp)
 
         //overlayViewDragHelper = ViewDragHelper.create(draggableLayout, 0.7f, )
 
@@ -312,23 +313,16 @@ class PopUpService : Service() {
         }
 
         val layoutParams = WindowManager.LayoutParams(
-            //WindowManager.LayoutParams.WRAP_CONTENT,
-            //WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT
         )
         layoutParams.gravity = Gravity.BOTTOM
 
-        //overlayView.setVisibility(View.INVISIBLE)
-        overlayView.alpha = 0.0f
         windowManager.addView(overlayView, layoutParams)
-        //overlayView.startAnimation(enterAnimation)
-        overlayView.animate()
-            .alpha(1.0f)
-            //.translationY(-1f)
-            .setDuration(175)
-            .start()
+        animatePopupEntrance(draggableLayout, 175)
 
 
 
@@ -337,7 +331,6 @@ class PopUpService : Service() {
     }
 
 }
-
 
 
 

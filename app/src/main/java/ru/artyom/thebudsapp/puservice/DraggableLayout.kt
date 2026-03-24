@@ -3,174 +3,207 @@ package ru.artyom.thebudsapp.puservice
 import android.content.Context
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
-import androidx.customview.widget.ViewDragHelper
+import kotlin.math.abs
 
-class DraggableLayout(context: Context, attributes: AttributeSet?/*, var onEndAction: () -> Unit*/) : ViewGroup(context, attributes){
-    //lateinit var layoutDragHelper : ViewDragHelper
-    private var layoutDragHelper : ViewDragHelper
-    var winKiller : (() -> Unit)? = null
+class DraggableLayout(
+    context: Context,
+    attributes: AttributeSet?
+) : ViewGroup(context, attributes) {
+    private var winKiller: (() -> Unit)? = null
 
-    private var initialLeft = 0
-    private var initialTop = 0
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val dismissVelocity = ViewConfiguration.get(context).scaledMinimumFlingVelocity * 8
+
+    private var downRawY = 0f
+    private var startTranslationY = 0f
     private var isDragging = false
+    private var isDismissing = false
+    private var velocityTracker: VelocityTracker? = null
 
     override fun performClick(): Boolean {
         return super.performClick()
     }
 
-    fun setOnEndAction(action: () -> Unit){
-        this.winKiller = action
+    fun setOnEndAction(action: () -> Unit) {
+        winKiller = action
     }
 
-    /*override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean {
-        return super.onInterceptTouchEvent(ev)
-    }*/
+    fun dismiss() {
+        if (isDismissing) {
+            return
+        }
+
+        isDismissing = true
+        animate().cancel()
+
+        val targetTranslation = (height.takeIf { it > 0 } ?: measuredHeight.takeIf { it > 0 } ?: 0) +
+            resources.displayMetrics.density * 72f
+
+        animate()
+            .translationY(targetTranslation)
+            .alpha(0f)
+            .setDuration(180)
+            .withEndAction {
+                winKiller?.invoke()
+                isDismissing = false
+            }
+            .start()
+    }
+
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-        return layoutDragHelper.shouldInterceptTouchEvent(ev)
-        //return super.onInterceptTouchEvent(ev)
-    }
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downRawY = ev.rawY
+                startTranslationY = translationY
+                isDragging = false
+                ensureVelocityTracker()
+                velocityTracker?.clear()
+                velocityTracker?.addMovement(ev)
+            }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        /*layoutDragHelper.processTouchEvent(event!!)
-        performClick()
-        return true*/
-        /*return event?.let {
-            layoutDragHelper.processTouchEvent(it)
-            when (it.action){
-                MotionEvent.ACTION_DOWN -> {
-                    initialX = it.x
-                    initialY = it.y
-                    return true
-                }
-                MotionEvent.ACTION_UP -> {
-                    initialX = it.x
-                    initialY = it.y
-                    performClick()
-                }
-
-
-                MotionEvent.ACTION_MOVE -> {
-                    val delX = it.x - initialX
-                    val delY = it.y - initialY
-
-                    animate()
-                        .translationY(delX)
-                        .translationY(delY)
-                        .setDuration(50)
-                        .start()
-
-                    initialX = it.x
-                    initialY = it.y
-
+            MotionEvent.ACTION_MOVE -> {
+                velocityTracker?.addMovement(ev)
+                if (abs(ev.rawY - downRawY) > touchSlop) {
+                    isDragging = true
+                    parent?.requestDisallowInterceptTouchEvent(true)
                     return true
                 }
             }
-            true
-        } ?: false*/
-        layoutDragHelper.processTouchEvent(event)
-        return true
+
+            MotionEvent.ACTION_CANCEL,
+            MotionEvent.ACTION_UP -> {
+                recycleVelocityTracker()
+                isDragging = false
+            }
+        }
+
+        return false
     }
 
-    init {
-        //TODO: инициализировать драгхелпер и его колбек
-        //определиться с категорией класса вьюгрупп и его модификаторами
-        //val layoutDragHelperCallback = LayoutDragHelperCallback(this, this, layoutDragHelper, winKiller)
-        layoutDragHelper = ViewDragHelper.create(this, 1.0f, LayoutDragHelperCallback(this))
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        ensureVelocityTracker()
+        velocityTracker?.addMovement(event)
+
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                animate().cancel()
+                downRawY = event.rawY
+                startTranslationY = translationY
+                isDragging = false
+                return true
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                val dragOffset = (startTranslationY + (event.rawY - downRawY)).coerceAtLeast(0f)
+
+                if (!isDragging && abs(dragOffset - startTranslationY) > touchSlop) {
+                    isDragging = true
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                }
+
+                translationY = dragOffset
+                alpha = (1f - (dragOffset / dismissThresholdPx()) * 0.5f).coerceIn(0.55f, 1f)
+                return true
+            }
+
+            MotionEvent.ACTION_CANCEL,
+            MotionEvent.ACTION_UP -> {
+                finishGesture(cancelled = event.actionMasked == MotionEvent.ACTION_CANCEL)
+                if (!isDragging && event.actionMasked == MotionEvent.ACTION_UP) {
+                    performClick()
+                }
+                return true
+            }
+        }
+
+        return super.onTouchEvent(event)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-
-        var totalWidth = 0
-        var maxHeight = 0
+        var maxWidth = 0
+        var totalHeight = paddingTop + paddingBottom
 
         for (i in 0 until childCount) {
             val child = getChildAt(i)
+            if (child.visibility == View.GONE) {
+                continue
+            }
+
             measureChild(child, widthMeasureSpec, heightMeasureSpec)
-            totalWidth += child.measuredWidth
-            maxHeight = maxHeight.coerceAtLeast(child.measuredHeight)
+            maxWidth = maxWidth.coerceAtLeast(child.measuredWidth)
+            totalHeight += child.measuredHeight
         }
 
-        val width = resolveSize(totalWidth, widthMeasureSpec)
-        val height = resolveSize(maxHeight, heightMeasureSpec)
-
+        val width = resolveSize(maxWidth + paddingLeft + paddingRight, widthMeasureSpec)
+        val height = resolveSize(totalHeight, heightMeasureSpec)
         setMeasuredDimension(width, height)
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        var currentLeft = paddingLeft
         var currentTop = paddingTop
 
-        for(i in 0 until childCount){
+        for (i in 0 until childCount) {
             val child = getChildAt(i)
-            if(child.visibility != View.GONE){
-                val childWidth = child.measuredWidth
-                val childHeight = child.measuredHeight
-
-                //val left = (r - l - childWidth)/2
-                //val top = (b - t - childHeight)/2
-                val left = paddingLeft
-                val top = currentTop
-                val right = left + childWidth
-                val bottom = top + childHeight
-
-                child.layout(left, top, right, bottom)
-                currentLeft += childWidth
-                currentTop += childHeight
+            if (child.visibility == View.GONE) {
+                continue
             }
 
+            val left = paddingLeft
+            val top = currentTop
+            val right = left + child.measuredWidth
+            val bottom = top + child.measuredHeight
+
+            child.layout(left, top, right, bottom)
+            currentTop += child.measuredHeight
         }
-        
     }
 
-    private inner class LayoutDragHelperCallback(val parentView: View/*, val layoutViewDragHelper: ViewDragHelper, ,val onEndAction: () -> Unit*/) : ViewDragHelper.Callback() {
+    private fun finishGesture(cancelled: Boolean) {
+        velocityTracker?.computeCurrentVelocity(1000)
+        val yVelocity = velocityTracker?.yVelocity ?: 0f
+        val shouldDismiss = !cancelled && (
+            translationY >= dismissThresholdPx() ||
+                yVelocity >= dismissVelocity
+            )
 
-        //override fun tryCaptureView(child: View, pointerId: Int): Boolean {
-        override fun tryCaptureView(child: View, pointerId: Int): Boolean {
-            return child.parent == parentView
-            //return view == parentView
+        recycleVelocityTracker()
+
+        if (shouldDismiss) {
+            dismiss()
+        } else {
+            restorePosition()
         }
 
-        override fun onViewCaptured(capturedChild: View, activePointerId: Int) {
-            //super.onViewCaptured(capturedChild, activePointerId)
-            initialLeft = capturedChild.left
-            initialTop = capturedChild.top
-        }
-
-        override fun onViewPositionChanged(
-            changedView: View,
-            left: Int,
-            top: Int,
-            dx: Int,
-            dy: Int
-        ) {
-            //super.onViewPositionChanged(changedView.parent as View, left, top, dx, dy)
-            /*(changedView.parent as View).*/animate()
-                .translationY(dx.toFloat())
-                .translationY(dy.toFloat())
-                .setDuration(100)
-                .start()
-        }
-
-        /*override fun clampViewPositionHorizontal(child: View, left: Int, dx: Int): Int {
-            return super.clampViewPositionHorizontal(child.parent as View, left, dx)
-        }
-
-        override fun clampViewPositionVertical(child: View, top: Int, dy: Int): Int {
-            val topBound = parentView.top
-            val bottomBound = parentView.bottom
-            //return top.coerceIn(topBound, bottomBound)
-            return super.clampViewPositionVertical(child.parent as View, top, dy)
-        }*/
-
-        /*override fun onViewReleased(releasedChild: View, xvel: Float, yvel: Float) {
-            //super.onViewReleased(releasedChild, xvel, yvel)
-            layoutDragHelper.settleCapturedViewAt(initialLeft, initialTop)
-            //releasedChild.postInvalidateOnAnimation()
-            (releasedChild.parent as View).postInvalidateOnAnimation()
-        }*/
+        isDragging = false
     }
 
+    private fun restorePosition() {
+        isDismissing = false
+        animate().cancel()
+        animate()
+            .translationY(0f)
+            .alpha(1f)
+            .setDuration(180)
+            .start()
+    }
+
+    private fun dismissThresholdPx(): Float {
+        val measuredHeight = height.takeIf { it > 0 } ?: measuredHeight
+        return (measuredHeight * 0.35f).coerceAtLeast(resources.displayMetrics.density * 96f)
+    }
+
+    private fun ensureVelocityTracker() {
+        if (velocityTracker == null) {
+            velocityTracker = VelocityTracker.obtain()
+        }
+    }
+
+    private fun recycleVelocityTracker() {
+        velocityTracker?.recycle()
+        velocityTracker = null
+    }
 }
