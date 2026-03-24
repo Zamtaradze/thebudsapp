@@ -16,6 +16,8 @@
     <string name="SpeedAnimPopUp">Непрозрачность PopUp</string>
 
     <string name="Connect">\u0020подключены к устройству</string>
+    <string name="battery_percentage">%1$d%%</string>
+    <string name="battery_icon_content_description">Заряд устройства</string>
     <string name="title_activity_main">MainActivity</string>
     <string name="service_notification_channel_name">Служба уведомлений</string>
     <string name="service_notification_title">thebudsapp активен</string>

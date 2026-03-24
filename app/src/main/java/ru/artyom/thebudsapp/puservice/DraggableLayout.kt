@@ -71,7 +71,6 @@ class DraggableLayout(
         animate()
             .translationX(targetTranslationX)
             .translationY(targetTranslationY)
-            .rotation(rotationForOffset(targetTranslationX))
             .setDuration(200)
             .withEndAction {
                 winKiller?.invoke()
@@ -153,7 +152,6 @@ class DraggableLayout(
 
                 translationX = dragOffsetX
                 translationY = dragOffsetY
-                rotation = rotationForOffset(dragOffsetX)
                 return true
             }
 
@@ -241,7 +239,6 @@ class DraggableLayout(
         animate()
             .translationX(0f)
             .translationY(0f)
-            .rotation(0f)
             .setDuration(260)
             .setInterpolator(restoreInterpolator)
             .start()
@@ -318,12 +315,6 @@ class DraggableLayout(
 
         val resistedDistance = threshold + (distance - threshold) * 0.42f
         return sign(rawOffset) * resistedDistance
-    }
-
-    private fun rotationForOffset(offsetX: Float): Float {
-        val rotationRange = 8f
-        val progress = (offsetX / horizontalDismissThresholdPx()).coerceIn(-1.2f, 1.2f)
-        return progress * rotationRange
     }
 
     private fun ensureVelocityTracker() {

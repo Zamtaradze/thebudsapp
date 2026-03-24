@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -14,6 +15,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
+import android.net.Uri
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.VibrationEffect
@@ -47,6 +49,11 @@ class PopUpService : Service() {
 
         private const val NOTIFICATION_CHANNEL_ID = "thebudsapp_popup_service"
         private const val NOTIFICATION_ID = 1001
+        private const val ACTION_BATTERY_LEVEL_CHANGED =
+            "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
+        private const val EXTRA_BATTERY_LEVEL = "android.bluetooth.device.extra.BATTERY_LEVEL"
+        private const val BATTERY_LEVEL_UNKNOWN = -1
+        private const val BATTERY_LEVEL_BLUETOOTH_OFF = -100
 
         fun isServiceModeActive(context: Context): Boolean {
             val prefs = context.getSharedPreferences(SERVICE_STATE_PREFS, Context.MODE_PRIVATE)
@@ -71,7 +78,10 @@ class PopUpService : Service() {
     private lateinit var overlayView: View
     private lateinit var dynamicFrame: FrameLayout
     private lateinit var deviceNameTextView: TextView
+    private lateinit var batteryContainer: View
+    private lateinit var batteryTextView: TextView
     private var activeVideoView: AspectRatioVideoView? = null
+    private var activePopupDeviceAddress: String? = null
     protected var knownDeviceInst: deviceObject? = null
 
     //пока что просто в виде дефайна
@@ -96,6 +106,19 @@ class PopUpService : Service() {
                         Log.d(TAG,"Bluetooth connected");
                         //createBottomSheet(context, it)
                         showPopUpDialog(device/*context, it*/);
+                    }
+                }
+
+                ACTION_BATTERY_LEVEL_CHANGED -> {
+                    val device: BluetoothDevice? = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                    val batteryLevel = intent.getIntExtra(EXTRA_BATTERY_LEVEL, BATTERY_LEVEL_UNKNOWN)
+
+                    if (
+                        device != null &&
+                        device.address == activePopupDeviceAddress &&
+                        ::batteryContainer.isInitialized
+                    ) {
+                        bindBatteryInfo(device, batteryLevel)
                     }
                 }
             }
@@ -169,6 +192,7 @@ class PopUpService : Service() {
         }
 
         val filter = IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED)
+        filter.addAction(ACTION_BATTERY_LEVEL_CHANGED)
         registerReceiver(BluetoothCallback, filter)
         isBluetoothReceiverRegistered = true
         isServiceStarted = true
@@ -231,6 +255,7 @@ class PopUpService : Service() {
 
     private fun buildKillPopUpAction(): () -> Unit = {
         stopActiveVideoPlayback()
+        activePopupDeviceAddress = null
         if (::overlayView.isInitialized && overlayView.isAttachedToWindow) {
             overlayView.visibility = View.GONE
             windowManager.removeView(overlayView)
@@ -271,13 +296,7 @@ class PopUpService : Service() {
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER
             )
-            setVideoPath("android.resource://$packageName/$videoResId")
-            setOnPreparedListener { mediaPlayer ->
-                mediaPlayer.isLooping = true
-                mediaPlayer.setVolume(0f, 0f)
-                updateVideoSize(mediaPlayer.videoWidth, mediaPlayer.videoHeight)
-                start()
-            }
+            setVideoUri(Uri.parse("android.resource://$packageName/$videoResId"))
         }
 
         activeVideoView = videoView
@@ -286,10 +305,63 @@ class PopUpService : Service() {
 
     private fun stopActiveVideoPlayback() {
         activeVideoView?.apply {
-            stopPlayback()
-            setOnPreparedListener(null)
+            releasePlayer()
         }
         activeVideoView = null
+    }
+
+    private fun bindBatteryInfo(device: BluetoothDevice?, batteryLevelOverride: Int? = null) {
+        if (!::batteryContainer.isInitialized || !::batteryTextView.isInitialized) {
+            return
+        }
+
+        val shouldShowBattery = device?.let(::isAudioOutputDevice) == true
+        if (!shouldShowBattery) {
+            batteryContainer.alpha = 0f
+            return
+        }
+
+        val batteryLevel = batteryLevelOverride
+            ?.takeIf(::isValidBatteryLevel)
+            ?: device?.let(::readBatteryLevel)
+
+        if (batteryLevel == null) {
+            batteryContainer.alpha = 0f
+            return
+        }
+
+        batteryTextView.text = getString(R.string.battery_percentage, batteryLevel)
+        batteryContainer.alpha = 1f
+    }
+
+    private fun isAudioOutputDevice(device: BluetoothDevice): Boolean {
+        val bluetoothClass = device.bluetoothClass ?: return false
+        return bluetoothClass.doesClassMatch(BluetoothClass.PROFILE_A2DP) ||
+            bluetoothClass.doesClassMatch(BluetoothClass.PROFILE_HEADSET) ||
+            when (bluetoothClass.deviceClass) {
+                BluetoothClass.Device.AUDIO_VIDEO_HEADPHONES,
+                BluetoothClass.Device.AUDIO_VIDEO_WEARABLE_HEADSET,
+                BluetoothClass.Device.AUDIO_VIDEO_HANDSFREE,
+                BluetoothClass.Device.AUDIO_VIDEO_HIFI_AUDIO,
+                BluetoothClass.Device.AUDIO_VIDEO_LOUDSPEAKER -> true
+                else -> false
+            }
+    }
+
+    private fun readBatteryLevel(device: BluetoothDevice): Int? {
+        val reflectedLevel = runCatching {
+            val method = BluetoothDevice::class.java.getMethod("getBatteryLevel")
+            (method.invoke(device) as? Number)?.toInt()
+        }.getOrElse {
+            Log.d(TAG, "Unable to access BluetoothDevice.getBatteryLevel()", it)
+            null
+        }
+
+        return reflectedLevel?.takeIf(::isValidBatteryLevel)
+    }
+
+    private fun isValidBatteryLevel(level: Int): Boolean {
+        return level in 0..100 && level != BATTERY_LEVEL_UNKNOWN && level != BATTERY_LEVEL_BLUETOOTH_OFF
     }
 
     private fun bindDismissBehavior(draggableLayout: DraggableLayout, killPopUp: () -> Unit) {
@@ -383,6 +455,8 @@ class PopUpService : Service() {
         val draggableLayout = overlayView.findViewById(R.id.popup_content) as DraggableLayout
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         dynamicFrame = overlayView.findViewById(R.id.visual_appearance)
+        batteryContainer = overlayView.findViewById(R.id.battery_container)
+        batteryTextView = overlayView.findViewById(R.id.battery_text)
 
 
         val killPopUp = buildKillPopUpAction()
@@ -413,6 +487,8 @@ class PopUpService : Service() {
         }
 
         bindVisualAppearance(knownDeviceInst)
+        activePopupDeviceAddress = device.address
+        bindBatteryInfo(device)
 
         val layoutParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -438,6 +514,8 @@ class PopUpService : Service() {
         val draggableLayout = overlayView.findViewById(R.id.popup_content) as DraggableLayout
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         dynamicFrame = overlayView.findViewById(R.id.visual_appearance)
+        batteryContainer = overlayView.findViewById(R.id.battery_container)
+        batteryTextView = overlayView.findViewById(R.id.battery_text)
 
         val killPopUp: () -> Unit = {
             buildKillPopUpAction().invoke()
@@ -483,6 +561,8 @@ class PopUpService : Service() {
         }
 
         bindVisualAppearance(knownDeviceInst)
+        activePopupDeviceAddress = null
+        bindBatteryInfo(device = null)
 
         val layoutParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
