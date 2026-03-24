@@ -17,6 +17,9 @@
 
     <string name="Connect">\u0020подключены к устройству</string>
     <string name="title_activity_main">MainActivity</string>
+    <string name="service_notification_channel_name">Служба уведомлений</string>
+    <string name="service_notification_title">thebudsapp активен</string>
+    <string name="service_notification_text">Отслеживает подключение Bluetooth-устройств для показа pop-up</string>
 
 
 </resources>

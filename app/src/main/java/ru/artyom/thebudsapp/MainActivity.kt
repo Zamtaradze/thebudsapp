@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import ru.artyom.thebudsapp.puservice.PopUpService
 import ru.artyom.thebudsapp.ui.theme.ThebudsasppTheme
 
@@ -33,7 +34,7 @@ class MainActivity : ComponentActivity() {
                         launchDemo = { demoPopUp() },
                         toggleService = {it->
                         if (it) startPopUpService() else stopPopUpService()
-                        serviceStarted = mutableStateOf(it) //it
+                        serviceStarted.value = it
                     })
 
                     //startService(Intent(this, PopUpService::class.java))
@@ -52,7 +53,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startPopUpService() {
         val intent = Intent(this, PopUpService::class.java)
-        startService(intent)
+        ContextCompat.startForegroundService(this, intent)
     }
 
     private fun stopPopUpService() {
@@ -62,7 +63,7 @@ class MainActivity : ComponentActivity() {
 
     private fun demoPopUp(){
         val intentDemoPopUp = Intent(this, PopUpService::class.java)
-        intentDemoPopUp.action = "DEMO_POPUP"
+        intentDemoPopUp.action = PopUpService.ACTION_DEMO_POPUP
         startService(intentDemoPopUp)
     }
 
@@ -86,4 +87,3 @@ fun GreetingPreview() {
     }
 
 }
-

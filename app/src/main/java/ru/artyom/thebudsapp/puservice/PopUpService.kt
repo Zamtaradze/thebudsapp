@@ -1,6 +1,9 @@
 package ru.artyom.thebudsapp.puservice
 
 import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
@@ -8,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.os.IBinder
 import android.os.PowerManager
@@ -25,11 +29,20 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import ru.artyom.thebudsapp.MainActivity
 import ru.artyom.thebudsapp.R
 import ru.artyom.thebudsapp.data.deviceObject
 import ru.artyom.thebudsapp.data.knownDeviceList
 
 class PopUpService : Service() {
+    companion object {
+        const val ACTION_DEMO_POPUP = "DEMO_POPUP"
+
+        private const val NOTIFICATION_CHANNEL_ID = "thebudsapp_popup_service"
+        private const val NOTIFICATION_ID = 1001
+    }
+
     private var wakeLock: PowerManager.WakeLock? =null
     private var isServiceStarted = false
     private var isBluetoothReceiverRegistered = false
@@ -70,9 +83,16 @@ class PopUpService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         //super.onStartCommand(intent, flags, startId)
-        when(intent?.action){
-            "DEMO_POPUP" -> demoPopUpDialog(stopServiceWhenDismissed = !isServiceStarted)
-            else -> ensureBluetoothReceiverRegistered()
+        return when(intent?.action){
+            ACTION_DEMO_POPUP -> {
+                demoPopUpDialog(stopServiceWhenDismissed = !isServiceStarted)
+                START_NOT_STICKY
+            }
+
+            else -> {
+                enterServiceMode()
+                START_STICKY
+            }
         }
         /*Log.d(TAG, "onStartCommand startId: $startId")
         if(intent!=null){
@@ -84,15 +104,13 @@ class PopUpService : Service() {
 
             }
         }*/
-
-        return START_NOT_STICKY
-        //return START_NOT_STICKY;
     }
 
     //private fun createCard() : Card
     override fun onCreate(){
         super.onCreate()
         Log.d(TAG,"Service Created\n")
+        createNotificationChannel()
 
         //val workRequest = OneTimeWorkRequestBuilder<BackgroundWorker>().build()
         //WorkManager.getInstance(this).enqueue(workRequest)
@@ -104,12 +122,21 @@ class PopUpService : Service() {
     override fun onDestroy(){
         super.onDestroy()
         Log.d(TAG, "Service Destroyed")
+        if (::overlayView.isInitialized && ::windowManager.isInitialized && overlayView.isAttachedToWindow) {
+            windowManager.removeViewImmediate(overlayView)
+        }
         if (isBluetoothReceiverRegistered) {
             Toast.makeText(this, "service of thebudsapp has been killed", Toast.LENGTH_SHORT).show()
             unregisterReceiver(BluetoothCallback)
             isBluetoothReceiverRegistered = false
         }
+        stopForeground(STOP_FOREGROUND_REMOVE)
         isServiceStarted = false
+    }
+
+    private fun enterServiceMode() {
+        enterForegroundMode()
+        ensureBluetoothReceiverRegistered()
     }
 
     private fun ensureBluetoothReceiverRegistered() {
@@ -122,6 +149,47 @@ class PopUpService : Service() {
         isBluetoothReceiverRegistered = true
         isServiceStarted = true
         Toast.makeText(this, "Service Created", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun enterForegroundMode() {
+        val openAppIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+            .setContentTitle(getString(R.string.service_notification_title))
+            .setContentText(getString(R.string.service_notification_text))
+            .setContentIntent(pendingIntent)
+            .setOngoing(true)
+            .setSilent(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+
+        startForeground(
+            NOTIFICATION_ID,
+            notification,
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        )
+    }
+
+    private fun createNotificationChannel() {
+        val notificationManager = getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(
+            NOTIFICATION_CHANNEL_ID,
+            getString(R.string.service_notification_channel_name),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = getString(R.string.service_notification_text)
+            setShowBadge(false)
+        }
+        notificationManager.createNotificationChannel(channel)
     }
 
     private fun buildKillPopUpAction(): () -> Unit = {
@@ -388,4 +456,3 @@ class PopUpService : Service() {
     }
 
 }
-
