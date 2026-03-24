@@ -11,6 +11,8 @@ import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.VibratorManager
 import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -30,6 +32,7 @@ import ru.artyom.thebudsapp.data.knownDeviceList
 class PopUpService : Service() {
     private var wakeLock: PowerManager.WakeLock? =null
     private var isServiceStarted = false
+    private var isBluetoothReceiverRegistered = false
 
     private lateinit var windowManager: WindowManager
     private lateinit var overlayView: View
@@ -68,8 +71,8 @@ class PopUpService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         //super.onStartCommand(intent, flags, startId)
         when(intent?.action){
-            "DEMO_POPUP" -> demoPopUpDialog()
-            else -> super.onStartCommand(intent, flags, startId)
+            "DEMO_POPUP" -> demoPopUpDialog(stopServiceWhenDismissed = !isServiceStarted)
+            else -> ensureBluetoothReceiverRegistered()
         }
         /*Log.d(TAG, "onStartCommand startId: $startId")
         if(intent!=null){
@@ -90,9 +93,6 @@ class PopUpService : Service() {
     override fun onCreate(){
         super.onCreate()
         Log.d(TAG,"Service Created\n")
-        Toast.makeText(this, "Service Created", Toast.LENGTH_SHORT).show()
-        val filter = IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED)
-        registerReceiver(BluetoothCallback, filter)
 
         //val workRequest = OneTimeWorkRequestBuilder<BackgroundWorker>().build()
         //WorkManager.getInstance(this).enqueue(workRequest)
@@ -104,8 +104,24 @@ class PopUpService : Service() {
     override fun onDestroy(){
         super.onDestroy()
         Log.d(TAG, "Service Destroyed")
-        Toast.makeText(this, "service of thebudsapp has been killed", Toast.LENGTH_SHORT).show()
-        unregisterReceiver(BluetoothCallback)
+        if (isBluetoothReceiverRegistered) {
+            Toast.makeText(this, "service of thebudsapp has been killed", Toast.LENGTH_SHORT).show()
+            unregisterReceiver(BluetoothCallback)
+            isBluetoothReceiverRegistered = false
+        }
+        isServiceStarted = false
+    }
+
+    private fun ensureBluetoothReceiverRegistered() {
+        if (isBluetoothReceiverRegistered) {
+            return
+        }
+
+        val filter = IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED)
+        registerReceiver(BluetoothCallback, filter)
+        isBluetoothReceiverRegistered = true
+        isServiceStarted = true
+        Toast.makeText(this, "Service Created", Toast.LENGTH_SHORT).show()
     }
 
     private fun buildKillPopUpAction(): () -> Unit = {
@@ -117,6 +133,7 @@ class PopUpService : Service() {
 
     private fun bindDismissBehavior(draggableLayout: DraggableLayout, killPopUp: () -> Unit) {
         draggableLayout.setOnEndAction(killPopUp)
+        draggableLayout.setOnSwipeDismissAction(::playSwipeDismissHaptic)
 
         overlayView.setOnTouchListener { _, event ->
             if (event == null) {
@@ -144,13 +161,48 @@ class PopUpService : Service() {
     }
 
     private fun animatePopupEntrance(draggableLayout: DraggableLayout, durationMs: Long) {
+        playPopupEntrancePullHaptic()
         draggableLayout.alpha = 0f
         draggableLayout.translationY = resources.displayMetrics.density * 48f
         draggableLayout.animate()
             .alpha(1f)
             .translationY(0f)
             .setDuration(durationMs)
+            .withEndAction(::playPopupEntranceSettleHaptic)
             .start()
+    }
+
+    private fun playPopupEntrancePullHaptic() {
+        vibrate(
+            VibrationEffect.createWaveform(
+                longArrayOf(0L, 18L, 20L, 24L),
+                intArrayOf(0, 28, 72, 132),
+                -1
+            )
+        )
+    }
+
+    private fun playPopupEntranceSettleHaptic() {
+        vibrate(VibrationEffect.createOneShot(16L, 176))
+    }
+
+    private fun playSwipeDismissHaptic() {
+        vibrate(VibrationEffect.createOneShot(28L, 200))
+    }
+
+    private fun vibrate(effect: VibrationEffect) {
+        val vibratorManager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            ?: return
+        val vibrator = vibratorManager.defaultVibrator
+        if (!vibrator.hasVibrator()) {
+            return
+        }
+
+        runCatching {
+            vibrator.vibrate(effect)
+        }.onFailure {
+            Log.w(TAG, "Failed to play popup haptic", it)
+        }
     }
 
     protected fun showPopUpDialog(device: BluetoothDevice) {
@@ -236,7 +288,7 @@ class PopUpService : Service() {
         animatePopupEntrance(draggableLayout, 250)
     }
 
-    protected fun demoPopUpDialog() {
+    protected fun demoPopUpDialog(stopServiceWhenDismissed: Boolean = false) {
 
         val device = object {
             val name = "realme Buds Air 5 Pro"
@@ -249,7 +301,12 @@ class PopUpService : Service() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         dynamicFrame = overlayView.findViewById(R.id.visual_appearance)
 
-        val killPopUp = buildKillPopUpAction()
+        val killPopUp: () -> Unit = {
+            buildKillPopUpAction().invoke()
+            if (stopServiceWhenDismissed) {
+                stopSelf()
+            }
+        }
         bindDismissBehavior(draggableLayout, killPopUp)
 
         //overlayViewDragHelper = ViewDragHelper.create(draggableLayout, 0.7f, )
@@ -331,7 +388,4 @@ class PopUpService : Service() {
     }
 
 }
-
-
-
 
