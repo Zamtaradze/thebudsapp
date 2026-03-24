@@ -7,22 +7,36 @@ import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
 import kotlin.math.abs
+import kotlin.math.max
 
 class DraggableLayout(
     context: Context,
     attributes: AttributeSet?
 ) : ViewGroup(context, attributes) {
+    private enum class DismissDirection {
+        LEFT,
+        RIGHT,
+        UP,
+        DOWN
+    }
+
     private var winKiller: (() -> Unit)? = null
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val dismissVelocity = ViewConfiguration.get(context).scaledMinimumFlingVelocity * 8
+    private val restoreInterpolator = OvershootInterpolator(0.75f)
 
+    private var downRawX = 0f
     private var downRawY = 0f
+    private var startTranslationX = 0f
     private var startTranslationY = 0f
     private var isDragging = false
     private var isDismissing = false
     private var velocityTracker: VelocityTracker? = null
+    private var contentMeasuredWidth = 0
+    private var contentMeasuredHeight = 0
 
     override fun performClick(): Boolean {
         return super.performClick()
@@ -33,20 +47,23 @@ class DraggableLayout(
     }
 
     fun dismiss() {
+        dismiss(resolveDismissDirection())
+    }
+
+    private fun dismiss(direction: DismissDirection) {
         if (isDismissing) {
             return
         }
 
         isDismissing = true
         animate().cancel()
-
-        val targetTranslation = (height.takeIf { it > 0 } ?: measuredHeight.takeIf { it > 0 } ?: 0) +
-            resources.displayMetrics.density * 72f
+        val (targetTranslationX, targetTranslationY) = dismissTargetFor(direction)
 
         animate()
-            .translationY(targetTranslation)
+            .translationX(targetTranslationX)
+            .translationY(targetTranslationY)
             .alpha(0f)
-            .setDuration(180)
+            .setDuration(200)
             .withEndAction {
                 winKiller?.invoke()
                 isDismissing = false
@@ -57,7 +74,9 @@ class DraggableLayout(
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                downRawX = ev.rawX
                 downRawY = ev.rawY
+                startTranslationX = translationX
                 startTranslationY = translationY
                 isDragging = false
                 ensureVelocityTracker()
@@ -67,7 +86,10 @@ class DraggableLayout(
 
             MotionEvent.ACTION_MOVE -> {
                 velocityTracker?.addMovement(ev)
-                if (abs(ev.rawY - downRawY) > touchSlop) {
+                if (
+                    abs(ev.rawX - downRawX) > touchSlop ||
+                    abs(ev.rawY - downRawY) > touchSlop
+                ) {
                     isDragging = true
                     parent?.requestDisallowInterceptTouchEvent(true)
                     return true
@@ -91,29 +113,40 @@ class DraggableLayout(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 animate().cancel()
+                downRawX = event.rawX
                 downRawY = event.rawY
+                startTranslationX = translationX
                 startTranslationY = translationY
                 isDragging = false
                 return true
             }
 
             MotionEvent.ACTION_MOVE -> {
-                val dragOffset = (startTranslationY + (event.rawY - downRawY)).coerceAtLeast(0f)
+                val dragOffsetX = startTranslationX + (event.rawX - downRawX)
+                val dragOffsetY = startTranslationY + (event.rawY - downRawY)
 
-                if (!isDragging && abs(dragOffset - startTranslationY) > touchSlop) {
+                if (
+                    !isDragging &&
+                    (
+                        abs(dragOffsetX - startTranslationX) > touchSlop ||
+                            abs(dragOffsetY - startTranslationY) > touchSlop
+                        )
+                ) {
                     isDragging = true
                     parent?.requestDisallowInterceptTouchEvent(true)
                 }
 
-                translationY = dragOffset
-                alpha = (1f - (dragOffset / dismissThresholdPx()) * 0.5f).coerceIn(0.55f, 1f)
+                translationX = dragOffsetX
+                translationY = dragOffsetY
+                alpha = gestureAlphaFor(dragOffsetX, dragOffsetY)
                 return true
             }
 
             MotionEvent.ACTION_CANCEL,
             MotionEvent.ACTION_UP -> {
+                val wasDragging = isDragging
                 finishGesture(cancelled = event.actionMasked == MotionEvent.ACTION_CANCEL)
-                if (!isDragging && event.actionMasked == MotionEvent.ACTION_UP) {
+                if (!wasDragging && event.actionMasked == MotionEvent.ACTION_UP) {
                     performClick()
                 }
                 return true
@@ -137,6 +170,9 @@ class DraggableLayout(
             maxWidth = maxWidth.coerceAtLeast(child.measuredWidth)
             totalHeight += child.measuredHeight
         }
+
+        contentMeasuredWidth = maxWidth + paddingLeft + paddingRight
+        contentMeasuredHeight = totalHeight
 
         val width = resolveSize(maxWidth + paddingLeft + paddingRight, widthMeasureSpec)
         val height = resolveSize(totalHeight, heightMeasureSpec)
@@ -164,16 +200,19 @@ class DraggableLayout(
 
     private fun finishGesture(cancelled: Boolean) {
         velocityTracker?.computeCurrentVelocity(1000)
+        val xVelocity = velocityTracker?.xVelocity ?: 0f
         val yVelocity = velocityTracker?.yVelocity ?: 0f
         val shouldDismiss = !cancelled && (
-            translationY >= dismissThresholdPx() ||
-                yVelocity >= dismissVelocity
+            abs(translationX) >= horizontalDismissThresholdPx() ||
+                abs(translationY) >= verticalDismissThresholdPx() ||
+                abs(xVelocity) >= dismissVelocity ||
+                abs(yVelocity) >= dismissVelocity
             )
 
         recycleVelocityTracker()
 
         if (shouldDismiss) {
-            dismiss()
+            dismiss(resolveDismissDirection(xVelocity, yVelocity))
         } else {
             restorePosition()
         }
@@ -185,15 +224,82 @@ class DraggableLayout(
         isDismissing = false
         animate().cancel()
         animate()
+            .translationX(0f)
             .translationY(0f)
             .alpha(1f)
-            .setDuration(180)
+            .setDuration(220)
+            .setInterpolator(restoreInterpolator)
             .start()
     }
 
-    private fun dismissThresholdPx(): Float {
-        val measuredHeight = height.takeIf { it > 0 } ?: measuredHeight
-        return (measuredHeight * 0.35f).coerceAtLeast(resources.displayMetrics.density * 96f)
+    private fun resolveDismissDirection(
+        xVelocity: Float = 0f,
+        yVelocity: Float = 0f
+    ): DismissDirection {
+        val horizontalProgress = max(
+            abs(translationX) / horizontalDismissThresholdPx(),
+            abs(xVelocity) / dismissVelocity
+        )
+        val verticalProgress = max(
+            abs(translationY) / verticalDismissThresholdPx(),
+            abs(yVelocity) / dismissVelocity
+        )
+
+        return if (horizontalProgress > verticalProgress) {
+            if (preferredDirectionValue(translationX, xVelocity) >= 0f) {
+                DismissDirection.RIGHT
+            } else {
+                DismissDirection.LEFT
+            }
+        } else {
+            if (preferredDirectionValue(translationY, yVelocity) >= 0f) {
+                DismissDirection.DOWN
+            } else {
+                DismissDirection.UP
+            }
+        }
+    }
+
+    private fun dismissTargetFor(direction: DismissDirection): Pair<Float, Float> {
+        val overshootPx = resources.displayMetrics.density * 72f
+        val parentView = parent as? View
+        val parentWidth = (parentView?.width?.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels).toFloat()
+        val parentHeight =
+            (parentView?.height?.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+        val layoutWidth = (width.takeIf { it > 0 } ?: contentMeasuredWidth).toFloat()
+        val layoutHeight = (height.takeIf { it > 0 } ?: contentMeasuredHeight).toFloat()
+
+        return when (direction) {
+            DismissDirection.LEFT -> -(left + layoutWidth + overshootPx) to translationY
+            DismissDirection.RIGHT -> (parentWidth - left + overshootPx) to translationY
+            DismissDirection.UP -> translationX to -(top + layoutHeight + overshootPx)
+            DismissDirection.DOWN -> translationX to (parentHeight - top + overshootPx)
+        }
+    }
+
+    private fun gestureAlphaFor(offsetX: Float, offsetY: Float): Float {
+        val horizontalProgress = abs(offsetX) / horizontalDismissThresholdPx()
+        val verticalProgress = abs(offsetY) / verticalDismissThresholdPx()
+        val progress = max(horizontalProgress, verticalProgress)
+        return (1f - progress * 0.35f).coerceIn(0.5f, 1f)
+    }
+
+    private fun preferredDirectionValue(translation: Float, velocity: Float): Float {
+        return if (abs(velocity) >= dismissVelocity / 2f) {
+            velocity
+        } else {
+            translation
+        }
+    }
+
+    private fun horizontalDismissThresholdPx(): Float {
+        val layoutWidth = (contentMeasuredWidth.takeIf { it > 0 } ?: width).toFloat()
+        return (layoutWidth * 0.3f).coerceAtLeast(resources.displayMetrics.density * 96f)
+    }
+
+    private fun verticalDismissThresholdPx(): Float {
+        val layoutHeight = (contentMeasuredHeight.takeIf { it > 0 } ?: height).toFloat()
+        return (layoutHeight * 0.3f).coerceAtLeast(resources.displayMetrics.density * 96f)
     }
 
     private fun ensureVelocityTracker() {
