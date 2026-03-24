@@ -11,22 +11,23 @@
      <ru.artyom.thebudsapp.puservice.DraggableLayout
         android:id="@+id/popup_content"
         android:layout_width="0dp"
-        android:layout_height="0dp"
+        android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/popup_margin_hor"
-        android:layout_marginTop="@dimen/popup_margin_top"
         android:layout_marginEnd="@dimen/popup_margin_hor"
         android:layout_marginBottom="@dimen/popup_margin_bottom"
         android:background="@drawable/background_rounded"
         android:orientation="vertical"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
+        app:layout_constraintStart_toStartOf="parent">
 
         <TextView
             android:id="@+id/device_name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:includeFontPadding="true"
+            android:paddingTop="@dimen/padding_medium"
+            android:paddingBottom="@dimen/padding_smallest"
             android:textAlignment="center"
             android:textAppearance="?android:attr/windowTitleStyle"
             android:textSize="24sp" />
@@ -34,9 +35,16 @@
          <FrameLayout
              android:id="@+id/visual_appearance"
              android:layout_width="match_parent"
-             android:layout_height="168dp">
+             android:layout_height="@dimen/popup_visual_height"
+             android:clipChildren="true"
+             android:clipToPadding="true">
 
          </FrameLayout>
+
+        <View
+            android:id="@+id/battery_placeholder"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/popup_battery_placeholder_height" />
 
      </ru.artyom.thebudsapp.puservice.DraggableLayout>
     <!--</LinearLayout> -->

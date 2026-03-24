@@ -12,7 +12,7 @@ import ru.artyom.thebudsapp.R
 data class deviceObject (val name: String, val image: Int?, val video: Int?)
 
 val knownDeviceList = listOf(
-    deviceObject("realme Buds Air 5 Pro", R.drawable.realme_buds_air_5_pro, null), //TODO: change to video and and enhance for two objects as an args
+    deviceObject("realme Buds Air 5 Pro", null, R.raw.both720),
     deviceObject("HUAWEI WATCH 4 Pro-E84", /*R.drawable.huawei_watch_4_pro_e84*/null, null),
     deviceObject("dummy", null, null),
     deviceObject("stub", null, null)

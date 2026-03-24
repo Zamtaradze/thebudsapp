@@ -71,6 +71,7 @@ class PopUpService : Service() {
     private lateinit var overlayView: View
     private lateinit var dynamicFrame: FrameLayout
     private lateinit var deviceNameTextView: TextView
+    private var activeVideoView: AspectRatioVideoView? = null
     protected var knownDeviceInst: deviceObject? = null
 
     //пока что просто в виде дефайна
@@ -142,6 +143,7 @@ class PopUpService : Service() {
     override fun onDestroy(){
         super.onDestroy()
         Log.d(TAG, "Service Destroyed")
+        stopActiveVideoPlayback()
         if (::overlayView.isInitialized && ::windowManager.isInitialized && overlayView.isAttachedToWindow) {
             windowManager.removeViewImmediate(overlayView)
         }
@@ -228,10 +230,66 @@ class PopUpService : Service() {
     }
 
     private fun buildKillPopUpAction(): () -> Unit = {
+        stopActiveVideoPlayback()
         if (::overlayView.isInitialized && overlayView.isAttachedToWindow) {
             overlayView.visibility = View.GONE
             windowManager.removeView(overlayView)
         }
+    }
+
+    private fun bindVisualAppearance(knownDevice: deviceObject?) {
+        dynamicFrame.removeAllViews()
+        stopActiveVideoPlayback()
+
+        if (knownDevice == null) {
+            return
+        }
+
+        when {
+            knownDevice.video != null -> attachLoopingVideo(knownDevice.video)
+            knownDevice.image != null -> attachImage(knownDevice.image)
+        }
+    }
+
+    private fun attachImage(imageResId: Int) {
+        val imageView = ImageView(this).apply {
+            setImageResource(imageResId)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+        }
+        dynamicFrame.addView(imageView)
+    }
+
+    private fun attachLoopingVideo(videoResId: Int) {
+        val videoView = AspectRatioVideoView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+            setVideoPath("android.resource://$packageName/$videoResId")
+            setOnPreparedListener { mediaPlayer ->
+                mediaPlayer.isLooping = true
+                mediaPlayer.setVolume(0f, 0f)
+                updateVideoSize(mediaPlayer.videoWidth, mediaPlayer.videoHeight)
+                start()
+            }
+        }
+
+        activeVideoView = videoView
+        dynamicFrame.addView(videoView)
+    }
+
+    private fun stopActiveVideoPlayback() {
+        activeVideoView?.apply {
+            stopPlayback()
+            setOnPreparedListener(null)
+        }
+        activeVideoView = null
     }
 
     private fun bindDismissBehavior(draggableLayout: DraggableLayout, killPopUp: () -> Unit) {
@@ -354,30 +412,7 @@ class PopUpService : Service() {
             append(getString(R.string.Connect))
         }
 
-        if (knownDeviceInst != null){
-            when (visualAppearanceChoice) {
-                "image", "Image", "img"  -> {
-                    val imageView = ImageView(this)
-                    //knownDeviceInst!!.image?.let { imageView.setImageResource(it) }
-                    imageView.setImageResource(knownDeviceInst!!.image!!)
-                    //imageView.setImageResource(R.drawable.ic_launcher_foreground)
-                    imageView.layoutParams = FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                    )
-                    /*imageView.layoutParams.apply {
-                        width = FrameLayout.LayoutParams.MATCH_PARENT
-                        height = FrameLayout.LayoutParams.WRAP_CONTENT
-
-                    }*/
-                    dynamicFrame.addView(imageView)
-                }
-
-                /*"video" -> {
-                    val videoView = VideoView(this)
-                }*/
-            }
-        }
+        bindVisualAppearance(knownDeviceInst)
 
         val layoutParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -444,33 +479,10 @@ class PopUpService : Service() {
         knownDeviceInst = knownDeviceList.firstOrNull { it.name == device.name };
         deviceNameTextView.text = buildString {
             append(device.name)
-            append(getString(R.string.Connect))
+            //append(getString(R.string.Connect))
         }
 
-        if (knownDeviceInst != null) {
-            when (visualAppearanceChoice) {
-                "image", "Image", "img" -> {
-                    val imageView = ImageView(this)
-                    //knownDeviceInst!!.image?.let { imageView.setImageResource(it) }
-                    imageView.setImageResource(knownDeviceInst!!.image!!)
-                    //imageView.setImageResource(R.drawable.ic_launcher_foreground)
-                    imageView.layoutParams = FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                    )
-                    /*imageView.layoutParams.apply {
-                        width = FrameLayout.LayoutParams.MATCH_PARENT
-                        height = FrameLayout.LayoutParams.WRAP_CONTENT
-
-                    }*/
-                    dynamicFrame.addView(imageView)
-                }
-
-                /*"video" -> {
-                    val videoView = VideoView(this)
-                }*/
-            }
-        }
+        bindVisualAppearance(knownDeviceInst)
 
         val layoutParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,

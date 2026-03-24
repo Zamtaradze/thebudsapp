@@ -71,7 +71,6 @@ class DraggableLayout(
         animate()
             .translationX(targetTranslationX)
             .translationY(targetTranslationY)
-            .alpha(0f)
             .rotation(rotationForOffset(targetTranslationX))
             .setDuration(200)
             .withEndAction {
@@ -155,7 +154,6 @@ class DraggableLayout(
                 translationX = dragOffsetX
                 translationY = dragOffsetY
                 rotation = rotationForOffset(dragOffsetX)
-                alpha = gestureAlphaFor(dragOffsetX, dragOffsetY)
                 return true
             }
 
@@ -244,7 +242,6 @@ class DraggableLayout(
             .translationX(0f)
             .translationY(0f)
             .rotation(0f)
-            .alpha(1f)
             .setDuration(260)
             .setInterpolator(restoreInterpolator)
             .start()
@@ -293,13 +290,6 @@ class DraggableLayout(
             DismissDirection.UP -> translationX to -(top + layoutHeight + overshootPx)
             DismissDirection.DOWN -> translationX to (parentHeight - top + overshootPx)
         }
-    }
-
-    private fun gestureAlphaFor(offsetX: Float, offsetY: Float): Float {
-        val horizontalProgress = abs(offsetX) / horizontalDismissThresholdPx()
-        val verticalProgress = abs(offsetY) / verticalDismissThresholdPx()
-        val progress = max(horizontalProgress, verticalProgress)
-        return (1f - progress * 0.28f).coerceIn(0.58f, 1f)
     }
 
     private fun preferredDirectionValue(translation: Float, velocity: Float): Float {

@@ -11,5 +11,7 @@
     <dimen name="popup_margin_hor">8dp</dimen>
     <dimen name="popup_margin_bottom">8dp</dimen>
     <dimen name="popup_margin_top">460dp</dimen>
+    <dimen name="popup_visual_height">144dp</dimen>
+    <dimen name="popup_battery_placeholder_height">56dp</dimen>
 
 </resources>
