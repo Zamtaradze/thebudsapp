@@ -1,6 +1,9 @@
 package ru.artyom.thebudsapp
 
+import android.content.BroadcastReceiver
+import android.content.Context.RECEIVER_NOT_EXPORTED
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,11 +21,20 @@ import ru.artyom.thebudsapp.ui.theme.ThebudsasppTheme
 class MainActivity : ComponentActivity() {
     //val viewModel: BudsAppViewModel by viewModels()
     private var serviceStarted = mutableStateOf(false)
+    private var isServiceStateReceiverRegistered = false
+
+    private val serviceStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            syncServiceState()
+        }
+    }
+
     //private var demoPopUpLaunch = mutableStateOf(false)
     override fun onCreate(savedInstanceState: Bundle?) {
 
 
         super.onCreate(savedInstanceState)
+        syncServiceState()
         setContent {
             ThebudsasppTheme {
                 // A surface container using the 'background' color from the theme
@@ -34,7 +46,6 @@ class MainActivity : ComponentActivity() {
                         launchDemo = { demoPopUp() },
                         toggleService = {it->
                         if (it) startPopUpService() else stopPopUpService()
-                        serviceStarted.value = it
                     })
 
                     //startService(Intent(this, PopUpService::class.java))
@@ -51,6 +62,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (!isServiceStateReceiverRegistered) {
+            registerReceiver(
+                serviceStateReceiver,
+                IntentFilter(PopUpService.ACTION_SERVICE_STATE_CHANGED),
+                RECEIVER_NOT_EXPORTED
+            )
+            isServiceStateReceiverRegistered = true
+        }
+        syncServiceState()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncServiceState()
+    }
+
+    override fun onStop() {
+        if (isServiceStateReceiverRegistered) {
+            unregisterReceiver(serviceStateReceiver)
+            isServiceStateReceiverRegistered = false
+        }
+        super.onStop()
+    }
+
     private fun startPopUpService() {
         val intent = Intent(this, PopUpService::class.java)
         ContextCompat.startForegroundService(this, intent)
@@ -65,6 +102,10 @@ class MainActivity : ComponentActivity() {
         val intentDemoPopUp = Intent(this, PopUpService::class.java)
         intentDemoPopUp.action = PopUpService.ACTION_DEMO_POPUP
         startService(intentDemoPopUp)
+    }
+
+    private fun syncServiceState() {
+        serviceStarted.value = PopUpService.isServiceModeActive(this)
     }
 
 }

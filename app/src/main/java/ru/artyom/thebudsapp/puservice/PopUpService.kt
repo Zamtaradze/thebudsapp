@@ -1,6 +1,7 @@
 package ru.artyom.thebudsapp.puservice
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -38,9 +39,28 @@ import ru.artyom.thebudsapp.data.knownDeviceList
 class PopUpService : Service() {
     companion object {
         const val ACTION_DEMO_POPUP = "DEMO_POPUP"
+        const val ACTION_SERVICE_STATE_CHANGED = "ru.artyom.thebudsapp.puservice.SERVICE_STATE_CHANGED"
+
+        private const val EXTRA_SERVICE_MODE_ACTIVE = "extra_service_mode_active"
+        private const val SERVICE_STATE_PREFS = "popup_service_state"
+        private const val KEY_SERVICE_MODE_ACTIVE = "service_mode_active"
 
         private const val NOTIFICATION_CHANNEL_ID = "thebudsapp_popup_service"
         private const val NOTIFICATION_ID = 1001
+
+        fun isServiceModeActive(context: Context): Boolean {
+            val prefs = context.getSharedPreferences(SERVICE_STATE_PREFS, Context.MODE_PRIVATE)
+            val persistedActive = prefs.getBoolean(KEY_SERVICE_MODE_ACTIVE, false)
+            return persistedActive && isServiceProcessRunning(context)
+        }
+
+        @Suppress("DEPRECATION")
+        private fun isServiceProcessRunning(context: Context): Boolean {
+            val activityManager = context.getSystemService(ActivityManager::class.java) ?: return false
+            return activityManager.getRunningServices(Int.MAX_VALUE).any {
+                it.service.className == PopUpService::class.java.name
+            }
+        }
     }
 
     private var wakeLock: PowerManager.WakeLock? =null
@@ -132,11 +152,13 @@ class PopUpService : Service() {
         }
         stopForeground(STOP_FOREGROUND_REMOVE)
         isServiceStarted = false
+        updateServiceModeState(isActive = false)
     }
 
     private fun enterServiceMode() {
         enterForegroundMode()
         ensureBluetoothReceiverRegistered()
+        updateServiceModeState(isActive = true)
     }
 
     private fun ensureBluetoothReceiverRegistered() {
@@ -190,6 +212,19 @@ class PopUpService : Service() {
             setShowBadge(false)
         }
         notificationManager.createNotificationChannel(channel)
+    }
+
+    private fun updateServiceModeState(isActive: Boolean) {
+        getSharedPreferences(SERVICE_STATE_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SERVICE_MODE_ACTIVE, isActive)
+            .apply()
+
+        sendBroadcast(
+            Intent(ACTION_SERVICE_STATE_CHANGED)
+                .setPackage(packageName)
+                .putExtra(EXTRA_SERVICE_MODE_ACTIVE, isActive)
+        )
     }
 
     private fun buildKillPopUpAction(): () -> Unit = {
