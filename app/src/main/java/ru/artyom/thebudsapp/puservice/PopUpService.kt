@@ -477,7 +477,7 @@ class PopUpService : Service() {
             return
         }
 
-        knownDeviceInst = knownDeviceList.firstOrNull { it.name == device.name };
+        knownDeviceInst = knownDeviceList.firstOrNull { device.name in it.name };
         deviceNameTextView.text = buildString {
             append(device.name)
             // append("\n")
@@ -503,7 +503,7 @@ class PopUpService : Service() {
     protected fun demoPopUpDialog(stopServiceWhenDismissed: Boolean = false) {
 
         val device = object {
-            val name = "realme Buds Air8 Pro"
+            val name = "realme Buds Air 8 Pro"
         }
         //val draggableLayout = overlayView.findViewById(R.id.popup_content) as DraggableLayout
         val layoutInflater = getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
@@ -552,7 +552,7 @@ class PopUpService : Service() {
             //return
         }
 
-        knownDeviceInst = knownDeviceList.firstOrNull { it.name == device.name };
+        knownDeviceInst = knownDeviceList.firstOrNull { device.name in it.name };
         deviceNameTextView.text = buildString {
             append(device.name)
             //append(getString(R.string.Connect))
