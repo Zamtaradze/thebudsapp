@@ -102,9 +102,9 @@ class AspectRatioVideoView @JvmOverloads constructor(
                 updateVideoSize(player.videoWidth, player.videoHeight)
                 player.start()
             }
-            setOnVideoSizeChangedListener { _, width, height ->
-                updateVideoSize(width, height)
-            }
+//            setOnVideoSizeChangedListener { _, width, height ->
+//                updateVideoSize(width, height)
+//            }
             prepareAsync()
         }
     }

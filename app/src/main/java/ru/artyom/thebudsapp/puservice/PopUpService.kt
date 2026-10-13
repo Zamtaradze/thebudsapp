@@ -84,7 +84,6 @@ class PopUpService : Service() {
     private var activePopupDeviceAddress: String? = null
     protected var knownDeviceInst: deviceObject? = null
 
-    //пока что просто в виде дефайна
     private /*lateinit*/ var visualAppearanceChoice = "image"
 
 
@@ -126,7 +125,6 @@ class PopUpService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        //super.onStartCommand(intent, flags, startId)
         return when(intent?.action){
             ACTION_DEMO_POPUP -> {
                 demoPopUpDialog(stopServiceWhenDismissed = !isServiceStarted)
@@ -482,8 +480,8 @@ class PopUpService : Service() {
         knownDeviceInst = knownDeviceList.firstOrNull { it.name == device.name };
         deviceNameTextView.text = buildString {
             append(device.name)
-            append("\n")
-            append(getString(R.string.Connect))
+            // append("\n")
+            // append(getString(R.string.Connect))
         }
 
         bindVisualAppearance(knownDeviceInst)
@@ -505,7 +503,7 @@ class PopUpService : Service() {
     protected fun demoPopUpDialog(stopServiceWhenDismissed: Boolean = false) {
 
         val device = object {
-            val name = "realme Buds Air 5 Pro"
+            val name = "realme Buds Air8 Pro"
         }
         //val draggableLayout = overlayView.findViewById(R.id.popup_content) as DraggableLayout
         val layoutInflater = getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
@@ -575,11 +573,6 @@ class PopUpService : Service() {
 
         windowManager.addView(overlayView, layoutParams)
         animatePopupEntrance(draggableLayout, 175)
-
-
-
-
-
     }
 
 }
