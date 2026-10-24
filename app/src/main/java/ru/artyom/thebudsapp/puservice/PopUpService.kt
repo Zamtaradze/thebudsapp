@@ -2,6 +2,7 @@ package ru.artyom.thebudsapp.puservice
 
 import android.Manifest
 import android.app.ActivityManager
+import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -16,7 +17,9 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.net.Uri
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.VibratorManager
@@ -49,6 +52,7 @@ class PopUpService : Service() {
 
         private const val NOTIFICATION_CHANNEL_ID = "thebudsapp_popup_service"
         private const val NOTIFICATION_ID = 1001
+        private const val POPUP_TIMEOUT_MS = 120_000L
         private const val ACTION_BATTERY_LEVEL_CHANGED =
             "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
         private const val EXTRA_BATTERY_LEVEL = "android.bluetooth.device.extra.BATTERY_LEVEL"
@@ -73,6 +77,23 @@ class PopUpService : Service() {
     private var wakeLock: PowerManager.WakeLock? =null
     private var isServiceStarted = false
     private var isBluetoothReceiverRegistered = false
+    private val popupHandler = Handler(Looper.getMainLooper())
+    private var popupTimeout: Runnable? = null
+    private var pendingPopupDevice: BluetoothDevice? = null
+    private var stopServiceAfterPopup = false
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> dismissPopup()
+                Intent.ACTION_USER_PRESENT -> {
+                    val device = pendingPopupDevice
+                    pendingPopupDevice = null
+                    device?.let(::showPopUpDialog)
+                }
+            }
+        }
+    }
 
     private lateinit var windowManager: WindowManager
     private lateinit var overlayView: View
@@ -105,6 +126,13 @@ class PopUpService : Service() {
                         Log.d(TAG,"Bluetooth connected");
                         //createBottomSheet(context, it)
                         showPopUpDialog(device/*context, it*/);
+                    }
+                }
+
+                BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                    val device: BluetoothDevice? = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                    if (device != null && device.address == pendingPopupDevice?.address) {
+                        pendingPopupDevice = null
                     }
                 }
 
@@ -153,6 +181,9 @@ class PopUpService : Service() {
         super.onCreate()
         Log.d(TAG,"Service Created\n")
         createNotificationChannel()
+        registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+        })
 
         //val workRequest = OneTimeWorkRequestBuilder<BackgroundWorker>().build()
         //WorkManager.getInstance(this).enqueue(workRequest)
@@ -164,10 +195,9 @@ class PopUpService : Service() {
     override fun onDestroy(){
         super.onDestroy()
         Log.d(TAG, "Service Destroyed")
-        stopActiveVideoPlayback()
-        if (::overlayView.isInitialized && ::windowManager.isInitialized && overlayView.isAttachedToWindow) {
-            windowManager.removeViewImmediate(overlayView)
-        }
+        dismissPopup(stopService = false)
+        pendingPopupDevice = null
+        unregisterReceiver(screenReceiver)
         if (isBluetoothReceiverRegistered) {
             Toast.makeText(this, "service of thebudsapp has been killed", Toast.LENGTH_SHORT).show()
             unregisterReceiver(BluetoothCallback)
@@ -191,6 +221,7 @@ class PopUpService : Service() {
 
         val filter = IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED)
         filter.addAction(ACTION_BATTERY_LEVEL_CHANGED)
+        filter.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
         registerReceiver(BluetoothCallback, filter)
         isBluetoothReceiverRegistered = true
         isServiceStarted = true
@@ -251,13 +282,44 @@ class PopUpService : Service() {
         )
     }
 
-    private fun buildKillPopUpAction(): () -> Unit = {
+    private fun dismissPopup(stopService: Boolean = true) {
+        popupTimeout?.let(popupHandler::removeCallbacks)
+        popupTimeout = null
         stopActiveVideoPlayback()
         activePopupDeviceAddress = null
-        if (::overlayView.isInitialized && overlayView.isAttachedToWindow) {
-            overlayView.visibility = View.GONE
-            windowManager.removeView(overlayView)
+        if (::overlayView.isInitialized) {
+            overlayView.findViewById<DraggableLayout>(R.id.popup_content).animate().cancel()
+            if (overlayView.isAttachedToWindow) {
+                windowManager.removeViewImmediate(overlayView)
+            }
         }
+        val shouldStopService = stopServiceAfterPopup && !isServiceStarted
+        stopServiceAfterPopup = false
+        if (stopService && shouldStopService) {
+            stopSelf()
+        }
+    }
+
+    private fun buildKillPopUpAction(): () -> Unit {
+        val popup = overlayView
+        return {
+            // A delayed animation callback must never dismiss a replacement popup.
+            if (overlayView === popup) {
+                dismissPopup()
+            }
+        }
+    }
+
+    private fun schedulePopupTimeout(killPopUp: () -> Unit) {
+        val timeout = Runnable { killPopUp() }
+        popupTimeout = timeout
+        popupHandler.postDelayed(timeout, POPUP_TIMEOUT_MS)
+    }
+
+    private fun canShowPopup(): Boolean {
+        val powerManager = getSystemService(PowerManager::class.java)
+        val keyguardManager = getSystemService(KeyguardManager::class.java)
+        return powerManager.isInteractive && !keyguardManager.isKeyguardLocked
     }
 
     private fun bindVisualAppearance(knownDevice: deviceObject?) {
@@ -437,6 +499,17 @@ class PopUpService : Service() {
     }
 
     protected fun showPopUpDialog(device: BluetoothDevice) {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        if (!canShowPopup()) {
+            pendingPopupDevice = device
+            return
+        }
+        pendingPopupDevice = null
+        dismissPopup(stopService = false)
         /*windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val layoutInflater = getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
         overlayView = layoutInflater.inflate(R.layout.popup_layout, null)
@@ -497,10 +570,17 @@ class PopUpService : Service() {
         )
 
         windowManager.addView(overlayView, layoutParams)
+        schedulePopupTimeout(killPopUp)
         animatePopupEntrance(draggableLayout, 250)
     }
 
     protected fun demoPopUpDialog(stopServiceWhenDismissed: Boolean = false) {
+        if (!canShowPopup()) {
+            if (stopServiceWhenDismissed) stopSelf()
+            return
+        }
+        dismissPopup(stopService = false)
+        stopServiceAfterPopup = stopServiceWhenDismissed
 
         val device = object {
             val name = "realme Buds Air 8 Pro"
@@ -515,12 +595,7 @@ class PopUpService : Service() {
         batteryContainer = overlayView.findViewById(R.id.battery_container)
         batteryTextView = overlayView.findViewById(R.id.battery_text)
 
-        val killPopUp: () -> Unit = {
-            buildKillPopUpAction().invoke()
-            if (stopServiceWhenDismissed) {
-                stopSelf()
-            }
-        }
+        val killPopUp = buildKillPopUpAction()
         bindDismissBehavior(draggableLayout, killPopUp)
 
         //overlayViewDragHelper = ViewDragHelper.create(draggableLayout, 0.7f, )
@@ -572,6 +647,7 @@ class PopUpService : Service() {
         layoutParams.gravity = Gravity.BOTTOM
 
         windowManager.addView(overlayView, layoutParams)
+        schedulePopupTimeout(killPopUp)
         animatePopupEntrance(draggableLayout, 175)
     }
 
