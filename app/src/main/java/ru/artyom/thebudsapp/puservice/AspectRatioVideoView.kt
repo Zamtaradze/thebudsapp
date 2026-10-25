@@ -6,6 +6,7 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
 import android.util.AttributeSet
+import android.util.Log
 import android.view.Surface
 import android.view.TextureView
 
@@ -35,6 +36,7 @@ class AspectRatioVideoView @JvmOverloads constructor(
         mediaPlayer?.let { player ->
             player.setOnPreparedListener(null)
             player.setOnVideoSizeChangedListener(null)
+            player.setOnErrorListener(null)
             runCatching {
                 if (player.isPlaying) {
                     player.stop()
@@ -91,21 +93,32 @@ class AspectRatioVideoView @JvmOverloads constructor(
             return
         }
 
-        val surface = Surface(surfaceTexture)
-        mediaPlayer = MediaPlayer().apply {
-            setSurface(surface)
-            surface.release()
-            isLooping = true
-            setVolume(0f, 0f)
-            setDataSource(context, targetUri)
-            setOnPreparedListener { player ->
-                updateVideoSize(player.videoWidth, player.videoHeight)
-                player.start()
+        val player = MediaPlayer()
+        mediaPlayer = player
+        try {
+            val surface = Surface(surfaceTexture)
+            try {
+                player.setSurface(surface)
+            } finally {
+                surface.release()
             }
-//            setOnVideoSizeChangedListener { _, width, height ->
-//                updateVideoSize(width, height)
-//            }
-            prepareAsync()
+            player.isLooping = true
+            player.setVolume(0f, 0f)
+            player.setOnErrorListener { _, what, extra ->
+                Log.w("AspectRatioVideoView", "Video playback failed: $what, $extra")
+                releasePlayer()
+                true
+            }
+            player.setDataSource(context, targetUri)
+            player.setOnPreparedListener {
+                updateVideoSize(it.videoWidth, it.videoHeight)
+                it.start()
+            }
+            player.prepareAsync()
+        } catch (error: Exception) {
+            // Imported files can be missing or unsupported by this device's decoder.
+            Log.w("AspectRatioVideoView", "Unable to open video", error)
+            releasePlayer()
         }
     }
 

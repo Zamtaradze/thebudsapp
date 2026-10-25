@@ -135,18 +135,7 @@ fun mHomeScreen( curScreen: Screen,
 
 @Composable
 fun mSettingsScreen(curScreen: Screen){
-    //paintTopAppBar(curScreen = curScreen)
-    Column(
-        verticalArrangement = Arrangement.Top,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 50.dp)
-    )
-    {
-
-
-
-    }
+    DeviceSettingsContent()
 }
 
 
@@ -185,9 +174,9 @@ fun mtunPreview(){
 fun AnimDownButton(isExpanded: MutableState<Boolean>){
     val view = LocalView.current
     //var isExpanded by remember {mutableStateOf(false)}
-    val transition = updateTransition(targetState = isExpanded)
+    val transition = updateTransition(targetState = isExpanded.value)
     val arrowRotationDegree by transition.animateFloat(label = "arrow") {
-            state -> if(state.value) 180f else 0f
+            state -> if(state) 180f else 0f
     }
     /*IconButton(onClick = {
         isExpanded.value = !isExpanded.value;
@@ -214,6 +203,18 @@ fun AnimDownButton(isExpanded: MutableState<Boolean>){
 
 @Composable
 fun ExpandableMenuList(paramlist: List<TuneParams<Any>>, sectionName: String, isExpanded: MutableState<Boolean>, appUiState: appUiState){
+    ExpandableSection(sectionName, isExpanded) {
+        ExpandableContent(paramlist = paramlist, isExpanded = isExpanded, appUiState = appUiState)
+    }
+}
+
+@Composable
+fun ExpandableSection(
+    sectionName: String,
+    isExpanded: MutableState<Boolean>,
+    animateSizeChanges: Boolean = true,
+    content: @Composable () -> Unit
+) {
     //var isExpanded by remember {mutableStateOf(false)}
     val view = LocalView.current
 
@@ -228,12 +229,13 @@ fun ExpandableMenuList(paramlist: List<TuneParams<Any>>, sectionName: String, is
         Column(modifier= Modifier
             .fillMaxWidth()
             //.padding(horizontal = dimensionResource(id = R.dimen.padding_small))
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessLow,
-                    //visibilityThreshold = IntSize(2, 2)
-                )
+            .then(
+                if (animateSizeChanges) Modifier.animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessLow,
+                    )
+                ) else Modifier
             )
         ) {
             Row(
@@ -263,10 +265,10 @@ fun ExpandableMenuList(paramlist: List<TuneParams<Any>>, sectionName: String, is
                         dampingRatio = Spring.DampingRatioLowBouncy,
                         stiffness = Spring.StiffnessLow,)
                     )
-                Text(text = sectionName, color = animColor.value)
+                Text(text = sectionName, color = animColor.value, modifier = Modifier.weight(1f))
                 AnimDownButton(isExpanded)
             }
-            ExpandableContent(paramlist = paramlist, isExpanded = isExpanded, appUiState = appUiState)
+            content()
         }
     }
 }
@@ -456,9 +458,6 @@ fun ExpandableContent(paramlist: List<TuneParams<Any>>,
         //}
     }
 }
-
-
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -36,10 +36,21 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ru.artyom.thebudsapp.MainActivity
 import ru.artyom.thebudsapp.R
 import ru.artyom.thebudsapp.data.deviceObject
 import ru.artyom.thebudsapp.data.knownDeviceList
+import ru.artyom.thebudsapp.data.DeviceMediaType
+import ru.artyom.thebudsapp.data.DeviceRepository
+import ru.artyom.thebudsapp.data.loadDeviceImage
 
 class PopUpService : Service() {
     companion object {
@@ -102,6 +113,9 @@ class PopUpService : Service() {
     private lateinit var batteryContainer: View
     private lateinit var batteryTextView: TextView
     private var activeVideoView: AspectRatioVideoView? = null
+    private val mediaScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var imageLoadJob: Job? = null
+    private lateinit var deviceRepository: DeviceRepository
     private var activePopupDeviceAddress: String? = null
     protected var knownDeviceInst: deviceObject? = null
 
@@ -181,6 +195,7 @@ class PopUpService : Service() {
         super.onCreate()
         Log.d(TAG,"Service Created\n")
         createNotificationChannel()
+        deviceRepository = DeviceRepository.getInstance(this)
         registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
             addAction(Intent.ACTION_USER_PRESENT)
         })
@@ -196,6 +211,7 @@ class PopUpService : Service() {
         super.onDestroy()
         Log.d(TAG, "Service Destroyed")
         dismissPopup(stopService = false)
+        mediaScope.cancel()
         pendingPopupDevice = null
         unregisterReceiver(screenReceiver)
         if (isBluetoothReceiverRegistered) {
@@ -322,11 +338,34 @@ class PopUpService : Service() {
         return powerManager.isInteractive && !keyguardManager.isKeyguardLocked
     }
 
-    private fun bindVisualAppearance(knownDevice: deviceObject?) {
+    private fun bindVisualAppearance(knownDevice: deviceObject?, bluetoothName: String? = null) {
         dynamicFrame.removeAllViews()
         stopActiveVideoPlayback()
 
         if (knownDevice == null) {
+            val device = deviceRepository.state.value.devices.firstOrNull { bluetoothName in it.bluetoothNames }
+                ?: return
+            val file = deviceRepository.mediaFile(device)
+            if (!file.isFile) return
+            when (device.mediaType) {
+                DeviceMediaType.VIDEO -> attachLoopingVideo(Uri.fromFile(file))
+                DeviceMediaType.IMAGE -> {
+                    val imageView = ImageView(this).apply {
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        layoutParams = FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                        )
+                    }
+                    dynamicFrame.addView(imageView)
+                    imageLoadJob = mediaScope.launch {
+                        val bitmap = withContext(Dispatchers.IO) {
+                            runCatching { loadDeviceImage(file) }.getOrNull()
+                        }
+                        imageView.setImageBitmap(bitmap)
+                    }
+                }
+            }
             return
         }
 
@@ -350,13 +389,17 @@ class PopUpService : Service() {
     }
 
     private fun attachLoopingVideo(videoResId: Int) {
+        attachLoopingVideo(Uri.parse("android.resource://$packageName/$videoResId"))
+    }
+
+    private fun attachLoopingVideo(videoUri: Uri) {
         val videoView = AspectRatioVideoView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER
             )
-            setVideoUri(Uri.parse("android.resource://$packageName/$videoResId"))
+            setVideoUri(videoUri)
         }
 
         activeVideoView = videoView
@@ -364,6 +407,8 @@ class PopUpService : Service() {
     }
 
     private fun stopActiveVideoPlayback() {
+        imageLoadJob?.cancel()
+        imageLoadJob = null
         activeVideoView?.apply {
             releasePlayer()
         }
@@ -504,6 +549,14 @@ class PopUpService : Service() {
         ) {
             return
         }
+        if (deviceRepository.state.value.loading) {
+            pendingPopupDevice = device
+            mediaScope.launch {
+                deviceRepository.state.first { !it.loading }
+                if (pendingPopupDevice?.address == device.address) showPopUpDialog(device)
+            }
+            return
+        }
         if (!canShowPopup()) {
             pendingPopupDevice = device
             return
@@ -557,7 +610,7 @@ class PopUpService : Service() {
             // append(getString(R.string.Connect))
         }
 
-        bindVisualAppearance(knownDeviceInst)
+        bindVisualAppearance(knownDeviceInst, device.name)
         activePopupDeviceAddress = device.address
         bindBatteryInfo(device)
 

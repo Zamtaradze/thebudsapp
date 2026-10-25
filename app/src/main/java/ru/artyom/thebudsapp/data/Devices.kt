@@ -17,4 +17,5 @@ val knownDeviceList = listOf(
     deviceObject(listOf("HUAWEI WATCH 4 Pro-E84"), null, R.raw.huawei_w4pro),
     deviceObject(listOf("dummy"), null, null),
     deviceObject(listOf("stub"), null, null)
+    //todo add upload by json?
 )
