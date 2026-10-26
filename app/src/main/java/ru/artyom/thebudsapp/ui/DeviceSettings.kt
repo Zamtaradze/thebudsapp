@@ -5,6 +5,7 @@ import android.bluetooth.BluetoothManager
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.view.LayoutInflater
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -50,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -349,10 +351,10 @@ private fun DeviceMediaPreview(uri: Uri, type: DeviceMediaType, file: File? = nu
     if (type == DeviceMediaType.VIDEO) {
         key(uri) {
             AndroidView(
-                modifier = Modifier.fillMaxWidth().height(180.dp),
+                modifier = Modifier.fillMaxWidth().height(180.dp).clipToBounds(),
                 factory = {
-                    PlayerView(it).apply {
-                        useController = false
+                    // TextureView keeps video clipping in the same view tree as the animated card.
+                    (LayoutInflater.from(it).inflate(R.layout.device_video_preview, null) as PlayerView).apply {
                         player = ExoPlayer.Builder(it).build().apply {
                             setMediaItem(MediaItem.fromUri(uri))
                             prepare()
