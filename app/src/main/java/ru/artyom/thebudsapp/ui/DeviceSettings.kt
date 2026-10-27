@@ -121,9 +121,6 @@ fun DeviceSettingsContent(devicesViewModel: DevicesViewModel = viewModel()) {
         }
         item(key = "custom_devices") {
             DeviceSection(title = stringResource(R.string.devices_custom), initiallyExpanded = true) {
-                // if (catalog.devices.isEmpty() && !catalog.loading && catalog.error == null) {
-                //     Text(stringResource(R.string.devices_custom_empty))
-                // }
                 catalog.devices.forEach { device ->
                     key(device.id) {
                         DeviceCard(title = device.displayName, names = device.bluetoothNames, source = stringResource(R.string.device_source_custom)) {

@@ -19,7 +19,6 @@ import ru.artyom.thebudsapp.puservice.PopUpService
 import ru.artyom.thebudsapp.ui.theme.ThebudsasppTheme
 
 class MainActivity : ComponentActivity() {
-    //val viewModel: BudsAppViewModel by viewModels()
     private var serviceStarted = mutableStateOf(false)
     private var isServiceStateReceiverRegistered = false
 
@@ -29,7 +28,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    //private var demoPopUpLaunch = mutableStateOf(false)
     override fun onCreate(savedInstanceState: Bundle?) {
 
 
@@ -37,7 +35,6 @@ class MainActivity : ComponentActivity() {
         syncServiceState()
         setContent {
             ThebudsasppTheme {
-                // A surface container using the 'background' color from the theme
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.onSecondary,
@@ -47,16 +44,6 @@ class MainActivity : ComponentActivity() {
                         toggleService = {it->
                         if (it) startPopUpService() else stopPopUpService()
                     })
-
-                    //startService(Intent(this, PopUpService::class.java))
-
-                    /*Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    //Greeting("Android")
-
-                }*/
                 }
             }
         }

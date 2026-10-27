@@ -178,19 +178,7 @@ class PopUpService : Service() {
                 START_STICKY
             }
         }
-        /*Log.d(TAG, "onStartCommand startId: $startId")
-        if(intent!=null){
-            val action = intent.action
-            Log.d(TAG, "intent.action == $action")
-            when(action){
-                //Actions.START.name->startService()
-                //Actions.START
-
-            }
-        }*/
     }
-
-    //private fun createCard() : Card
     override fun onCreate(){
         super.onCreate()
         Log.d(TAG,"Service Created\n")
@@ -199,12 +187,6 @@ class PopUpService : Service() {
         registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
             addAction(Intent.ACTION_USER_PRESENT)
         })
-
-        //val workRequest = OneTimeWorkRequestBuilder<BackgroundWorker>().build()
-        //WorkManager.getInstance(this).enqueue(workRequest)
-        //val notification = createNotificiation()
-        //startForeground(1,)
-        //startBackground
     }
 
     override fun onDestroy(){
@@ -319,7 +301,6 @@ class PopUpService : Service() {
     private fun buildKillPopUpAction(): () -> Unit {
         val popup = overlayView
         return {
-            // A delayed animation callback must never dismiss a replacement popup.
             if (overlayView === popup) {
                 dismissPopup()
             }
@@ -563,15 +544,6 @@ class PopUpService : Service() {
         }
         pendingPopupDevice = null
         dismissPopup(stopService = false)
-        /*windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val layoutInflater = getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
-        overlayView = layoutInflater.inflate(R.layout.popup_layout, null)
-        dynamicFrame = overlayView.findViewById(R.id.visual_appearance)*/
-        /*Runnable endAction = new Runnable(){
-            killPopUp()  {
-                windowManager.removeView(overlayView)
-            }
-        }*/
 
         val layoutInflater = getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
         overlayView = layoutInflater.inflate(R.layout.popup_layout, null) as ViewGroup
@@ -606,8 +578,6 @@ class PopUpService : Service() {
         knownDeviceInst = knownDeviceList.firstOrNull { device.name in it.name };
         deviceNameTextView.text = buildString {
             append(device.name)
-            // append("\n")
-            // append(getString(R.string.Connect))
         }
 
         bindVisualAppearance(knownDeviceInst, device.name)
@@ -638,7 +608,6 @@ class PopUpService : Service() {
         val device = object {
             val name = "realme Buds Air 8 Pro"
         }
-        //val draggableLayout = overlayView.findViewById(R.id.popup_content) as DraggableLayout
         val layoutInflater = getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
         overlayView = layoutInflater.inflate(R.layout.popup_layout, null) as ViewGroup
 
@@ -650,18 +619,6 @@ class PopUpService : Service() {
 
         val killPopUp = buildKillPopUpAction()
         bindDismissBehavior(draggableLayout, killPopUp)
-
-        //overlayViewDragHelper = ViewDragHelper.create(draggableLayout, 0.7f, )
-
-        //draggableLayout.setOnTouchListener
-        /*overlayView.setOnTouchListener { v, event ->
-            //overlayViewDragHelper.processTouchEvent(event)
-            draggableLayout.onTouchEvent(event)
-            if (event.action == MotionEvent.ACTION_DOWN){
-               v.performClick()
-           }
-           true
-        }*/
 
 
         deviceNameTextView = overlayView.findViewById(R.id.device_name)
@@ -683,7 +640,6 @@ class PopUpService : Service() {
         knownDeviceInst = knownDeviceList.firstOrNull { device.name in it.name };
         deviceNameTextView.text = buildString {
             append(device.name)
-            //append(getString(R.string.Connect))
         }
 
         bindVisualAppearance(knownDeviceInst)

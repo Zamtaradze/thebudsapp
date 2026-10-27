@@ -22,7 +22,6 @@ val OtherParams:List<TuneParams<Any>> = listOf(
     TuneParams("Скорость", 25, mutableStateOf(350.0)),
 )
 
-
 data class ParamGroups(val id: Int, val  title: String, val group: List<TuneParams<Any>>, var expandState: MutableState<Boolean>)
 
 var tuneTypes = listOf(

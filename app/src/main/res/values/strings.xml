@@ -2,7 +2,7 @@
     <string name="app_name">thebudsapp</string>
 
     <string name="label_Home">Служба</string>
-    <string name="label_Settings">Устройства</string>
+    <string name="label_Wearables">Устройства</string>
     <string name="label_Tuning">Тюнинг</string>
 
     <string name="ButtonOff">Служба выключена</string>

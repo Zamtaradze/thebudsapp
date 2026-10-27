@@ -46,7 +46,6 @@ fun BottomNavBar(
                     view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                           },
                     icon = {
-                        //Icon(imageVector = destination.selectedIcon,
                         Icon(imageVector = if (currentDestination==destination.route)
                         {destination.selectedIcon}
                         else
@@ -73,8 +72,6 @@ fun BottomNavBarCustom(
             top = dimensionResource(id = R.dimen.padding_medium),
             bottom = dimensionResource(id = R.dimen.padding_medium),
         )
-        //.background(Color.Transparent)
-        //.background(brush = )
         .fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically){
@@ -121,14 +118,12 @@ fun NavBarItemCustom(
         label = "alpha"
     )
     Box(modifier = Modifier
-        //.clickable{onClick()},
         .scale(scale)
         .alpha(alpha)
         .pointerInput(Unit){
             detectTapGestures {
                 onClick()
             }
-            //onClick()
         }
 
         ){
@@ -136,9 +131,3 @@ fun NavBarItemCustom(
 
     }
 }
-
-//@Preview
-//@Composable
-//fun BottomPreview(){
-//    BottomNavBarCustom();
-//}

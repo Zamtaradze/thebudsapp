@@ -2,13 +2,6 @@ package ru.artyom.thebudsapp.data
 
 import ru.artyom.thebudsapp.R
 
-/*val knownDeviceList = listOf(
-    "realme Buds Air 5 Pro",
-    "HUAWEI WATCH 4 Pro-E84",
-    "dummy",
-    "stub"
-)*/
-
 data class deviceObject (val name: List<String>, val image: Int?, val video: Int?)
 
 val knownDeviceList = listOf(
@@ -17,5 +10,4 @@ val knownDeviceList = listOf(
     deviceObject(listOf("HUAWEI WATCH 4 Pro-E84"), null, R.raw.huawei_w4pro),
     deviceObject(listOf("dummy"), null, null),
     deviceObject(listOf("stub"), null, null)
-    //todo add upload by json?
 )
