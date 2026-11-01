@@ -35,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardColors
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -49,6 +50,7 @@ import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +62,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -68,7 +71,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import ru.artyom.thebudsapp.R
 import ru.artyom.thebudsapp.data.TuneParams
-import ru.artyom.thebudsapp.data.tuneTypes
+import ru.artyom.thebudsapp.data.TuneParamsAdapter
+import ru.artyom.thebudsapp.data.UserConfigStore
 import ru.artyom.thebudsapp.ui.navigation.Screen
 
 
@@ -134,7 +138,23 @@ fun mWearablesScreen(curScreen: Screen){
 //@Preview
 @Composable
 fun mTuningScreen(appUiState: appUiState){
-    var value by remember {mutableStateOf(false)}
+    val context = LocalContext.current
+    val configStore = remember(context) { UserConfigStore.getInstance(context) }
+    val storageState = configStore.state.collectAsState()
+    val storage by storageState
+    val parameters = remember(configStore, storageState) {
+        TuneParamsAdapter(storageState) { configStore.updateAsync(it) }
+    }
+    if (storage.loading) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+    storage.error?.let { error ->
+        Text(stringResource(error), modifier = Modifier.padding(dimensionResource(R.dimen.padding_medium)))
+        return
+    }
     LazyColumn(modifier= Modifier
         .fillMaxSize()
         .padding(
@@ -142,9 +162,9 @@ fun mTuningScreen(appUiState: appUiState){
             vertical = dimensionResource(id = R.dimen.padding_medium)
         )
     ) {
-        items(tuneTypes){ content->
+        items(parameters.groups){ content->
             ExpandableMenuList(paramlist = content.group,
-                               sectionName = content.title,
+                               sectionName = content.titleRes?.let { stringResource(it) } ?: content.title,
                                isExpanded = content.expandState,
                                appUiState = appUiState)
         }
@@ -259,7 +279,7 @@ fun SelectionDialog(specificParam: TuneParams<Any>, showDialogState: MutableStat
                     vertical = dimensionResource(id = R.dimen.padding_medium)),
                     verticalArrangement = Arrangement.SpaceAround) {
 
-                Text(text = specificParam.title,
+                Text(text = specificParam.titleRes?.let { stringResource(it) } ?: specificParam.title,
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(
                         top = dimensionResource(R.dimen.padding_smallest),
@@ -340,7 +360,7 @@ fun ExpandableContent(paramlist: List<TuneParams<Any>>,
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceAround
                     ) {
-                        Text(text = param.title)
+                        Text(text = param.titleRes?.let { stringResource(it) } ?: param.title)
                         Spacer(modifier = Modifier.weight(1f))
                         when (param.specificParam) {
                             is MutableState<*> -> {

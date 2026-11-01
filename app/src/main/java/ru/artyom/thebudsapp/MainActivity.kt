@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import ru.artyom.thebudsapp.data.UserConfigStore
 import ru.artyom.thebudsapp.puservice.PopUpService
 import ru.artyom.thebudsapp.ui.theme.ThebudsasppTheme
 
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
 
 
         super.onCreate(savedInstanceState)
+        UserConfigStore.getInstance(this)
         syncServiceState()
         setContent {
             ThebudsasppTheme {

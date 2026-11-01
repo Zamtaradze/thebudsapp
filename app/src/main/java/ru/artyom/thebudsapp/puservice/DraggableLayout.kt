@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.animation.OvershootInterpolator
+import androidx.core.view.isGone
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sign
@@ -175,7 +176,7 @@ class DraggableLayout(
 
         for (i in 0 until childCount) {
             val child = getChildAt(i)
-            if (child.visibility == View.GONE) {
+            if (child.isGone) {
                 continue
             }
 
@@ -197,7 +198,7 @@ class DraggableLayout(
 
         for (i in 0 until childCount) {
             val child = getChildAt(i)
-            if (child.visibility == View.GONE) {
+            if (child.isGone) {
                 continue
             }
 

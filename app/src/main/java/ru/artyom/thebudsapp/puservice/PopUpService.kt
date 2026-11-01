@@ -34,8 +34,11 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.RequiresPermission
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,10 +49,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.artyom.thebudsapp.MainActivity
 import ru.artyom.thebudsapp.R
-import ru.artyom.thebudsapp.data.deviceObject
-import ru.artyom.thebudsapp.data.knownDeviceList
 import ru.artyom.thebudsapp.data.DeviceMediaType
 import ru.artyom.thebudsapp.data.DeviceRepository
+import ru.artyom.thebudsapp.data.deviceObject
+import ru.artyom.thebudsapp.data.knownDeviceList
 import ru.artyom.thebudsapp.data.loadDeviceImage
 
 class PopUpService : Service() {
@@ -269,9 +272,9 @@ class PopUpService : Service() {
 
     private fun updateServiceModeState(isActive: Boolean) {
         getSharedPreferences(SERVICE_STATE_PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_SERVICE_MODE_ACTIVE, isActive)
-            .apply()
+            .edit {
+                putBoolean(KEY_SERVICE_MODE_ACTIVE, isActive)
+            }
 
         sendBroadcast(
             Intent(ACTION_SERVICE_STATE_CHANGED)
@@ -370,7 +373,7 @@ class PopUpService : Service() {
     }
 
     private fun attachLoopingVideo(videoResId: Int) {
-        attachLoopingVideo(Uri.parse("android.resource://$packageName/$videoResId"))
+        attachLoopingVideo("android.resource://$packageName/$videoResId".toUri())
     }
 
     private fun attachLoopingVideo(videoUri: Uri) {
@@ -420,6 +423,7 @@ class PopUpService : Service() {
         batteryContainer.alpha = 1f
     }
 
+    @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     private fun isAudioOutputDevice(device: BluetoothDevice): Boolean {
         val bluetoothClass = device.bluetoothClass ?: return false
         return bluetoothClass.doesClassMatch(BluetoothClass.PROFILE_A2DP) ||

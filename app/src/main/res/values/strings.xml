@@ -15,6 +15,13 @@
     <string name="OpacityPopUp">Непрозрачность PopUp</string>
     <string name="SpeedAnimPopUp">Непрозрачность PopUp</string>
 
+    # tuning params
+    <string name="popup_props">Параметры Pop Up окна</string>
+    <string name="blurred_glass_effect">Размытие заднего фона</string>
+    <string name="config_error_read">Не удалось загрузить настройки приложения. Исходный файл сохранён.</string>
+    <string name="config_error_save">Не удалось сохранить настройки приложения.</string>
+
+
     <string name="Connect">\u0020подключены к устройству</string>
     <string name="battery_percentage">%1$d%%</string>
     <string name="battery_icon_content_description">Заряд устройства</string>

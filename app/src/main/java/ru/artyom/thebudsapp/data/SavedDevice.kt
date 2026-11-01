@@ -1,6 +1,7 @@
 package ru.artyom.thebudsapp.data
 
 import androidx.annotation.StringRes
+import kotlinx.serialization.Serializable
 import ru.artyom.thebudsapp.R
 
 enum class DeviceMediaType {
@@ -8,6 +9,7 @@ enum class DeviceMediaType {
     VIDEO
 }
 
+@Serializable(with = SavedDeviceSerializer::class)
 data class SavedDevice(
     val id: String,
     val displayName: String,
