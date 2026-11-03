@@ -51,6 +51,7 @@ import ru.artyom.thebudsapp.MainActivity
 import ru.artyom.thebudsapp.R
 import ru.artyom.thebudsapp.data.DeviceMediaType
 import ru.artyom.thebudsapp.data.DeviceRepository
+import ru.artyom.thebudsapp.data.UserConfigStore
 import ru.artyom.thebudsapp.data.deviceObject
 import ru.artyom.thebudsapp.data.knownDeviceList
 import ru.artyom.thebudsapp.data.loadDeviceImage
@@ -596,6 +597,12 @@ class PopUpService : Service() {
             PixelFormat.TRANSLUCENT
         )
 
+        val appConfig = UserConfigStore.getInstance(this).state.value.config
+        if(appConfig.tuneParams.blurredBackground) {
+            layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
+            layoutParams.blurBehindRadius = 50;
+        }
+
         windowManager.addView(overlayView, layoutParams)
         schedulePopupTimeout(killPopUp)
         animatePopupEntrance(draggableLayout, 250)
@@ -654,10 +661,18 @@ class PopUpService : Service() {
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
-            PixelFormat.TRANSLUCENT
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                    or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                    or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            PixelFormat.TRANSLUCENT,
         )
         layoutParams.gravity = Gravity.BOTTOM
+
+        val appConfig = UserConfigStore.getInstance(this).state.value.config
+        if(appConfig.tuneParams.blurredBackground) {
+            layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
+            layoutParams.blurBehindRadius = 50;
+        }
 
         windowManager.addView(overlayView, layoutParams)
         schedulePopupTimeout(killPopUp)
