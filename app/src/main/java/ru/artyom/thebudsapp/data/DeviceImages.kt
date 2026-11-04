@@ -1,23 +1,39 @@
 package ru.artyom.thebudsapp.data
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.content.ContentResolver
+import android.content.Context
+import android.graphics.ImageDecoder
+import android.graphics.drawable.Drawable
+import android.net.Uri
 import java.io.File
-import java.io.InputStream
 
-fun loadDeviceImage(file: File): Bitmap? {
-    return loadDeviceImage { file.inputStream() }
+fun loadDeviceImage(file: File): Drawable {
+    return loadDeviceImage(ImageDecoder.createSource(file))
 }
 
-fun loadDeviceImage(openStream: () -> InputStream?): Bitmap? {
-    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    openStream()?.use { BitmapFactory.decodeStream(it, null, options) }
-    if (options.outWidth <= 0 || options.outHeight <= 0) return null
-    // User images may be much larger than the popup; bound decoded memory usage.
-    options.inSampleSize = 1
-    while (options.outWidth / options.inSampleSize > 1024 || options.outHeight / options.inSampleSize > 1024) {
-        options.inSampleSize *= 2
+fun loadDeviceImage(context: Context, uri: Uri): Drawable {
+    val resourceId = if (
+        uri.scheme == ContentResolver.SCHEME_ANDROID_RESOURCE && uri.authority == context.packageName
+    ) {
+        uri.pathSegments.singleOrNull()?.toIntOrNull()
+    } else {
+        null
     }
-    options.inJustDecodeBounds = false
-    return openStream()?.use { BitmapFactory.decodeStream(it, null, options) }
+    val source = if (resourceId != null) {
+        ImageDecoder.createSource(context.resources, resourceId)
+    } else {
+        ImageDecoder.createSource(context.contentResolver, uri)
+    }
+    return loadDeviceImage(source)
+}
+
+fun loadDeviceImage(source: ImageDecoder.Source): Drawable {
+    return ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
+        // Bound frame memory without flattening animated images to a single bitmap.
+        var sampleSize = 1
+        while (info.size.width / sampleSize > 1024 || info.size.height / sampleSize > 1024) {
+            sampleSize *= 2
+        }
+        decoder.setTargetSampleSize(sampleSize)
+    }
 }

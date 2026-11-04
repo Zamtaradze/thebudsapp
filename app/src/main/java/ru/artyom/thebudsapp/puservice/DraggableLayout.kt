@@ -1,7 +1,9 @@
 package ru.artyom.thebudsapp.puservice
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.util.AttributeSet
+import android.util.Log
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
@@ -61,7 +63,7 @@ class DraggableLayout(
         winKiller = action
     }
 
-        /**
+   /**
     * @brief used to pass params for derivative layout
     * @note especially to animate background blur and opacity
     */
@@ -290,12 +292,21 @@ class DraggableLayout(
         background.backOpacity = alpha.coerceIn(0f, 1f)
         val blurRadius = (background.blurMax * background.backBlurMul * background.backOpacity)
             .roundToInt()
-        if (windowParams.blurBehindRadius == blurRadius) {
+        val previousBlurRadius = windowParams.blurBehindRadius
+        if (previousBlurRadius == blurRadius) {
             return
         }
 
         windowParams.blurBehindRadius = blurRadius
         background.winMngr.updateViewLayout(overlay, windowParams)
+        if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            Log.d(
+                "PopupBlur",
+                "apply: view=${System.identityHashCode(this)}, radius=$previousBlurRadius->$blurRadius, " +
+                    "alpha=$alpha, translation=($translationX, $translationY), " +
+                    "systemEnabled=${background.winMngr.isCrossWindowBlurEnabled}"
+            )
+        }
     }
 
     private fun resolveDismissDirection(

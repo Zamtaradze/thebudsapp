@@ -1,6 +1,7 @@
 package ru.artyom.thebudsapp.puservice
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.app.NotificationChannel
@@ -10,13 +11,17 @@ import android.app.Service
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.ImageDecoder
 import android.graphics.PixelFormat
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -31,14 +36,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.RequiresPermission
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.edit
-import androidx.core.net.toUri
+import androidx.core.view.doOnPreDraw
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -55,6 +59,8 @@ import ru.artyom.thebudsapp.data.UserConfigStore
 import ru.artyom.thebudsapp.data.deviceObject
 import ru.artyom.thebudsapp.data.knownDeviceList
 import ru.artyom.thebudsapp.data.loadDeviceImage
+import ru.artyom.thebudsapp.ui.DeviceImageView
+import java.util.function.Consumer
 
 class PopUpService : Service() {
     companion object {
@@ -334,22 +340,7 @@ class PopUpService : Service() {
             if (!file.isFile) return
             when (device.mediaType) {
                 DeviceMediaType.VIDEO -> attachLoopingVideo(Uri.fromFile(file))
-                DeviceMediaType.IMAGE -> {
-                    val imageView = ImageView(this).apply {
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        layoutParams = FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.MATCH_PARENT
-                        )
-                    }
-                    dynamicFrame.addView(imageView)
-                    imageLoadJob = mediaScope.launch {
-                        val bitmap = withContext(Dispatchers.IO) {
-                            runCatching { loadDeviceImage(file) }.getOrNull()
-                        }
-                        imageView.setImageBitmap(bitmap)
-                    }
-                }
+                DeviceMediaType.IMAGE -> attachImage(ImageDecoder.createSource(file))
             }
             return
         }
@@ -361,20 +352,39 @@ class PopUpService : Service() {
     }
 
     private fun attachImage(imageResId: Int) {
-        val imageView = ImageView(this).apply {
-            setImageResource(imageResId)
+        attachImage(ImageDecoder.createSource(resources, imageResId))
+    }
+
+    private fun attachImage(source: ImageDecoder.Source) {
+        val imageView = DeviceImageView(this).apply {
             adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
             )
         }
         dynamicFrame.addView(imageView)
+        imageLoadJob = mediaScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { loadDeviceImage(source) }
+            }
+            result.onSuccess(imageView::setImageDrawable)
+                .onFailure { Log.w("PopUpService", "Unable to load device image", it) }
+        }
     }
 
+//    private fun attachLoopingVideo(videoResId: Int) {
+//        attachLoopingVideo("android.resource://$packageName/$videoResId".toUri())
+//    }
+
     private fun attachLoopingVideo(videoResId: Int) {
-        attachLoopingVideo("android.resource://$packageName/$videoResId".toUri())
+        val videoUri = Uri.Builder()
+            .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
+            .authority(packageName)
+            .appendPath(videoResId.toString())
+            .build()
+
+        attachLoopingVideo(videoUri)
     }
 
     private fun attachLoopingVideo(videoUri: Uri) {
@@ -390,6 +400,8 @@ class PopUpService : Service() {
         activeVideoView = videoView
         dynamicFrame.addView(videoView)
     }
+
+
 
     private fun stopActiveVideoPlayback() {
         imageLoadJob?.cancel()
@@ -457,7 +469,7 @@ class PopUpService : Service() {
 
     private fun bindDismissBehavior(draggableLayout: DraggableLayout, killPopUp: () -> Unit) {
         draggableLayout.setOnEndAction(killPopUp)
-        draggableLayout.setDrivableBackProps(windowManager, 50)
+        draggableLayout.setDrivableBackProps(windowManager, 40)
         draggableLayout.setOnSwipeDismissAction(::playSwipeDismissHaptic)
 
         overlayView.setOnTouchListener { _, event ->
@@ -486,15 +498,65 @@ class PopUpService : Service() {
     }
 
     private fun animatePopupEntrance(draggableLayout: DraggableLayout, durationMs: Long) {
-        playPopupEntrancePullHaptic()
         draggableLayout.alpha = 0f
         draggableLayout.translationY = resources.displayMetrics.density * 48f
-        draggableLayout.animate()
-            .alpha(1f)
-            .translationY(0f)
-            .setDuration(durationMs)
-            .withEndAction(::playPopupEntranceSettleHaptic)
-            .start()
+        // With animations disabled, the final blur update must still run after attachment.
+        draggableLayout.doOnPreDraw {
+            val popup = draggableLayout.rootView
+            val popupWindowManager = windowManager
+            val windowParams = popup.layoutParams as WindowManager.LayoutParams
+            val traceBlur = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+            val popupId = System.identityHashCode(draggableLayout)
+            if (traceBlur) {
+                // Video playback can change blur availability after the first frame.
+                val blurEnabledListener = Consumer<Boolean> { enabled ->
+                    if (!popup.isAttachedToWindow) return@Consumer
+                    Log.d(
+                        "PopupBlur",
+                        "availability: view=$popupId, systemEnabled=$enabled, " +
+                            "radius=${(popup.layoutParams as WindowManager.LayoutParams).blurBehindRadius}"
+                    )
+                }
+                popup.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(view: View) = Unit
+
+                    override fun onViewDetachedFromWindow(view: View) {
+                        popupWindowManager.removeCrossWindowBlurEnabledListener(blurEnabledListener)
+                        view.removeOnAttachStateChangeListener(this)
+                    }
+                })
+                popupWindowManager.addCrossWindowBlurEnabledListener(mainExecutor, blurEnabledListener)
+                Log.d(
+                    "PopupBlur",
+                    "start: view=$popupId, device=${Build.MANUFACTURER}/${Build.MODEL}, " +
+                        "android=${Build.VERSION.RELEASE}, " +
+                        "requested=${windowParams.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0}, " +
+                        "radius=${windowParams.blurBehindRadius}, " +
+                        "systemEnabled=${popupWindowManager.isCrossWindowBlurEnabled}, " +
+                        "animatorsEnabled=${ValueAnimator.areAnimatorsEnabled()}, " +
+                        "hardwareAccelerated=${popup.isHardwareAccelerated}"
+                )
+            }
+            playPopupEntrancePullHaptic()
+            draggableLayout.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(durationMs)
+                .withEndAction {
+                    if (traceBlur) {
+                        Log.d(
+                            "PopupBlur",
+                            "end: view=$popupId, " +
+                                "radius=${(popup.layoutParams as WindowManager.LayoutParams).blurBehindRadius}, " +
+                                "alpha=${draggableLayout.alpha}, " +
+                                "translation=(${draggableLayout.translationX}, ${draggableLayout.translationY}), " +
+                                "systemEnabled=${popupWindowManager.isCrossWindowBlurEnabled}"
+                        )
+                    }
+                    playPopupEntranceSettleHaptic()
+                }
+                .start()
+        }
     }
 
     private fun playPopupEntrancePullHaptic() {

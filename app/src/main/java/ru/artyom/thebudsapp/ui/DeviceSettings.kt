@@ -3,8 +3,9 @@ package ru.artyom.thebudsapp.ui
 import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.util.Log
 import android.view.LayoutInflater
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,7 +16,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,8 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -368,18 +366,30 @@ private fun DeviceMediaPreview(uri: Uri, type: DeviceMediaType, file: File? = nu
             )
         }
     } else {
-        val image by produceState<Result<Bitmap?>?>(null, uri) {
+        val image by produceState<Result<Drawable>?>(null, context, uri, file) {
+            value = null
             value = withContext(Dispatchers.IO) {
                 runCatching {
                     if (file != null) loadDeviceImage(file)
-                    else loadDeviceImage { context.contentResolver.openInputStream(uri) }
-                }
+                    else loadDeviceImage(context, uri)
+                }.onFailure { Log.w("DeviceMediaPreview", "Unable to load image: $uri", it) }
             }
         }
-        val bitmap = image?.getOrNull()
-        bitmap?.let {
-            Image(it.asImageBitmap(), contentDescription = stringResource(R.string.device_media_description), contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().height(180.dp))
-        } ?: Text(stringResource(if (image == null) R.string.device_image_loading else R.string.device_image_loading_failed))
+        val drawable = image?.getOrNull()
+        if (drawable != null) {
+            val description = stringResource(R.string.device_media_description)
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().height(180.dp).clipToBounds(),
+                factory = { DeviceImageView(it) },
+                update = {
+                    it.contentDescription = description
+                    it.setImageDrawable(drawable)
+                },
+                onReset = null,
+                onRelease = { it.setImageDrawable(null) }
+            )
+        } else {
+            Text(stringResource(if (image == null) R.string.device_image_loading else R.string.device_image_loading_failed))
+        }
     }
 }
