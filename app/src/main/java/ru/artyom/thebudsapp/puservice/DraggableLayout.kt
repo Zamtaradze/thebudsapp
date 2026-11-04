@@ -7,10 +7,12 @@ import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.animation.OvershootInterpolator
 import androidx.core.view.isGone
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sign
 
 class DraggableLayout(
@@ -41,12 +43,32 @@ class DraggableLayout(
     private var contentMeasuredWidth = 0
     private var contentMeasuredHeight = 0
 
+    class background(
+        val winMngr: WindowManager,
+        val blurMax: Int = 40
+    ) {
+        var backBlurMul = 1f
+        var backOpacity = 1f
+    }
+
+    private var backgroundProps: background? = null
+
     override fun performClick(): Boolean {
         return super.performClick()
     }
 
     fun setOnEndAction(action: () -> Unit) {
         winKiller = action
+    }
+
+        /**
+    * @brief used to pass params for derivative layout
+    * @note especially to animate background blur and opacity
+    */
+    fun setDrivableBackProps(backgroundEntity: WindowManager, blurMaxVal: Int) {
+        backgroundProps = background(backgroundEntity, blurMaxVal.coerceAtLeast(0))
+        // ViewPropertyAnimator updates translation without calling the view's setters.
+        animate().setUpdateListener { updateBackgroundBlur() }
     }
 
     fun setOnSwipeDismissAction(action: () -> Unit) {
@@ -153,6 +175,7 @@ class DraggableLayout(
 
                 translationX = dragOffsetX
                 translationY = dragOffsetY
+                updateBackgroundBlur()
                 return true
             }
 
@@ -238,11 +261,41 @@ class DraggableLayout(
         isDismissing = false
         animate().cancel()
         animate()
+            .alpha(1f)
             .translationX(0f)
             .translationY(0f)
             .setDuration(260)
             .setInterpolator(restoreInterpolator)
             .start()
+    }
+
+    private fun updateBackgroundBlur() {
+        val background = backgroundProps ?: return
+        val overlay = rootView
+        if (!overlay.isAttachedToWindow) {
+            return
+        }
+        val windowParams = overlay.layoutParams as? WindowManager.LayoutParams ?: return
+        if (windowParams.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND == 0) {
+            return
+        }
+
+        val horizontalDistance = width.toFloat().coerceAtLeast(horizontalDismissThresholdPx())
+        val verticalDistance = height.toFloat().coerceAtLeast(verticalDismissThresholdPx())
+        val progress = max(
+            abs(translationX) / horizontalDistance,
+            abs(translationY) / verticalDistance
+        ).coerceIn(0f, 1f)
+        background.backBlurMul = 1f - progress
+        background.backOpacity = alpha.coerceIn(0f, 1f)
+        val blurRadius = (background.blurMax * background.backBlurMul * background.backOpacity)
+            .roundToInt()
+        if (windowParams.blurBehindRadius == blurRadius) {
+            return
+        }
+
+        windowParams.blurBehindRadius = blurRadius
+        background.winMngr.updateViewLayout(overlay, windowParams)
     }
 
     private fun resolveDismissDirection(

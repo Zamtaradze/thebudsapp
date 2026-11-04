@@ -457,6 +457,7 @@ class PopUpService : Service() {
 
     private fun bindDismissBehavior(draggableLayout: DraggableLayout, killPopUp: () -> Unit) {
         draggableLayout.setOnEndAction(killPopUp)
+        draggableLayout.setDrivableBackProps(windowManager, 50)
         draggableLayout.setOnSwipeDismissAction(::playSwipeDismissHaptic)
 
         overlayView.setOnTouchListener { _, event ->
@@ -600,7 +601,7 @@ class PopUpService : Service() {
         val appConfig = UserConfigStore.getInstance(this).state.value.config
         if(appConfig.tuneParams.blurredBackground) {
             layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
-            layoutParams.blurBehindRadius = 50;
+            layoutParams.blurBehindRadius = 0
         }
 
         windowManager.addView(overlayView, layoutParams)
@@ -671,7 +672,7 @@ class PopUpService : Service() {
         val appConfig = UserConfigStore.getInstance(this).state.value.config
         if(appConfig.tuneParams.blurredBackground) {
             layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
-            layoutParams.blurBehindRadius = 50;
+            layoutParams.blurBehindRadius = 0
         }
 
         windowManager.addView(overlayView, layoutParams)
