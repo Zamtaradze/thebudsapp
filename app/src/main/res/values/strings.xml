@@ -2,7 +2,7 @@
     <string name="app_name">thebudsapp</string>
 
     <string name="label_Home">Служба</string>
-    <string name="label_Settings">Настройки</string>
+    <string name="label_Wearables">Устройства</string>
     <string name="label_Tuning">Тюнинг</string>
 
     <string name="ButtonOff">Служба выключена</string>
@@ -15,8 +15,76 @@
     <string name="OpacityPopUp">Непрозрачность PopUp</string>
     <string name="SpeedAnimPopUp">Непрозрачность PopUp</string>
 
+    # tuning params
+    <string name="popup_props">Параметры Pop Up окна</string>
+    <string name="blurred_glass_effect">Размытие заднего фона</string>
+    <string name="config_error_read">Не удалось загрузить настройки приложения. Исходный файл сохранён.</string>
+    <string name="config_error_save">Не удалось сохранить настройки приложения.</string>
+
+
     <string name="Connect">\u0020подключены к устройству</string>
+    <string name="battery_percentage">%1$d%%</string>
+    <string name="battery_icon_content_description">Заряд устройства</string>
     <string name="title_activity_main">MainActivity</string>
+    <string name="service_notification_channel_name">Служба уведомлений</string>
+    <string name="service_notification_title">thebudsapp активен</string>
+    <string name="service_notification_text">Отслеживает подключение Bluetooth-устройств для показа pop-up</string>
 
 
+    <string name="devices_builtin">Встроенные</string>
+    <string name="devices_custom">Пользовательские</string>
+    <string name="devices_custom_empty">Пользовательские устройства пока не добавлены</string>
+    <string name="device_source_builtin">Встроенное</string>
+    <string name="device_source_custom">Пользовательское</string>
+    <string name="device_retry_loading">Повторить загрузку</string>
+    <string name="device_add">Добавить устройство</string>
+    <string name="device_missing_media">Файл недоступен. Выберите его заново при редактировании.</string>
+    <string name="device_edit">Редактировать</string>
+    <string name="device_delete">Удалить</string>
+    <string name="device_builtin_read_only">Встроенные устройства доступны только для просмотра</string>
+    <string name="device_delete_title">Удалить устройство?</string>
+    <string name="device_delete_message">Запись и её копия медиафайла будут удалены из приложения.</string>
+    <string name="device_cancel">Отмена</string>
+    <string name="device_edit_title">Редактировать устройство</string>
+    <string name="device_display_name">Название в приложении</string>
+    <string name="device_bluetooth_names">Bluetooth-имена</string>
+    <string name="device_bluetooth_names_hint">Точное совпадение, каждое имя с новой строки</string>
+    <string name="device_select_paired">Выбрать из сопряжённых</string>
+    <string name="device_select_media">Выбрать изображение или видео</string>
+    <string name="device_replace_media">Заменить файл</string>
+    <string name="device_media_selected">Новый файл выбран</string>
+    <string name="device_media_size_hint">Файл до 50 МБ</string>
+    <string name="device_video_preview_hint">Предпросмотр видео появится в карточке после сохранения</string>
+    <string name="device_save">Сохранить</string>
+    <string name="device_paired_title">Сопряжённые устройства</string>
+    <string name="device_paired_empty">Нет сопряжённых устройств. Подключите устройство в настройках Bluetooth или введите имя вручную.</string>
+    <string name="device_close">Закрыть</string>
+    <string name="device_media_description">Оформление устройства</string>
+    <string name="device_image_loading">Загрузка изображения…</string>
+    <string name="device_image_loading_failed">Не удалось загрузить изображение</string>
+    <string name="device_error_name_required">Введите название устройства</string>
+    <string name="device_error_bluetooth_name_required">Укажите хотя бы одно Bluetooth-имя</string>
+    <string name="device_error_duplicate_bluetooth_names">Bluetooth-имена в записи не должны повторяться</string>
+    <string name="device_error_builtin_name_conflict">Это Bluetooth-имя уже есть во встроенном каталоге</string>
+    <string name="device_error_custom_name_conflict">Это Bluetooth-имя уже добавлено в пользовательский каталог</string>
+    <string name="device_error_user_name_required">Введите имя пользователя</string>
+    <string name="device_error_user_name_format">Используйте до 64 букв, цифр, дефисов или подчёркиваний</string>
+    <string name="device_error_catalog_read">Не удалось прочитать каталог. Исходный файл сохранён; попробуйте загрузить его снова.</string>
+    <string name="device_error_catalog_exists">Каталог с таким именем уже существует</string>
+    <string name="device_error_catalog_initialize">Не удалось подготовить каталог устройств</string>
+    <string name="device_error_not_found">Устройство больше не существует</string>
+    <string name="device_error_media_required">Выберите изображение или видео</string>
+    <string name="device_error_media_path">Некорректный путь к файлу устройства</string>
+    <string name="device_error_catalog_unavailable">Каталог устройств пока недоступен</string>
+    <string name="device_error_user_name_invalid">Некорректное имя пользователя</string>
+    <string name="device_error_catalog_version">Неизвестная версия каталога</string>
+    <string name="device_error_media_directory">Не удалось создать папку для файлов</string>
+    <string name="device_media_default_name">Медиафайл</string>
+    <string name="device_error_media_open">Не удалось открыть файл</string>
+    <string name="device_error_media_size">Файл должен быть не больше 50 МБ</string>
+    <string name="device_error_media_empty">Выбран пустой файл</string>
+    <string name="device_error_media_invalid">Не удалось прочитать изображение или видео. Выберите другой файл.</string>
+    <string name="device_error_save">Не удалось сохранить изменения</string>
+    <string name="device_error_bluetooth_permission">Разрешите доступ к Bluetooth-устройствам</string>
+    <string name="device_error_bluetooth_permission_or_manual">Разрешите доступ к Bluetooth-устройствам или введите имя вручную</string>
 </resources>

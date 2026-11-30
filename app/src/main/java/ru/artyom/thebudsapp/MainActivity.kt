@@ -1,6 +1,9 @@
 package ru.artyom.thebudsapp
 
+import android.content.BroadcastReceiver
+import android.content.Context.RECEIVER_NOT_EXPORTED
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,20 +14,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
+import ru.artyom.thebudsapp.data.UserConfigStore
 import ru.artyom.thebudsapp.puservice.PopUpService
 import ru.artyom.thebudsapp.ui.theme.ThebudsasppTheme
 
 class MainActivity : ComponentActivity() {
-    //val viewModel: BudsAppViewModel by viewModels()
     private var serviceStarted = mutableStateOf(false)
-    //private var demoPopUpLaunch = mutableStateOf(false)
+    private var isServiceStateReceiverRegistered = false
+
+    private val serviceStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            syncServiceState()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
 
 
         super.onCreate(savedInstanceState)
+        UserConfigStore.getInstance(this)
+        syncServiceState()
         setContent {
             ThebudsasppTheme {
-                // A surface container using the 'background' color from the theme
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.onSecondary,
@@ -33,26 +45,41 @@ class MainActivity : ComponentActivity() {
                         launchDemo = { demoPopUp() },
                         toggleService = {it->
                         if (it) startPopUpService() else stopPopUpService()
-                        serviceStarted = mutableStateOf(it) //it
                     })
-
-                    //startService(Intent(this, PopUpService::class.java))
-
-                    /*Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    //Greeting("Android")
-
-                }*/
                 }
             }
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (!isServiceStateReceiverRegistered) {
+            registerReceiver(
+                serviceStateReceiver,
+                IntentFilter(PopUpService.ACTION_SERVICE_STATE_CHANGED),
+                RECEIVER_NOT_EXPORTED
+            )
+            isServiceStateReceiverRegistered = true
+        }
+        syncServiceState()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncServiceState()
+    }
+
+    override fun onStop() {
+        if (isServiceStateReceiverRegistered) {
+            unregisterReceiver(serviceStateReceiver)
+            isServiceStateReceiverRegistered = false
+        }
+        super.onStop()
+    }
+
     private fun startPopUpService() {
         val intent = Intent(this, PopUpService::class.java)
-        startService(intent)
+        ContextCompat.startForegroundService(this, intent)
     }
 
     private fun stopPopUpService() {
@@ -62,8 +89,12 @@ class MainActivity : ComponentActivity() {
 
     private fun demoPopUp(){
         val intentDemoPopUp = Intent(this, PopUpService::class.java)
-        intentDemoPopUp.action = "DEMO_POPUP"
+        intentDemoPopUp.action = PopUpService.ACTION_DEMO_POPUP
         startService(intentDemoPopUp)
+    }
+
+    private fun syncServiceState() {
+        serviceStarted.value = PopUpService.isServiceModeActive(this)
     }
 
 }
@@ -86,4 +117,3 @@ fun GreetingPreview() {
     }
 
 }
-

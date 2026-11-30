@@ -1,11 +1,5 @@
 package ru.artyom.thebudsapp
 
-//import androidx.compose.ui.hapticfeedback
-
-//import androidx.compose.material3
-
-
-//import com.google.accompanist.navigation.animation.AnimatedNavHost
 
 import android.os.Vibrator
 import androidx.compose.animation.AnimatedContent
@@ -50,7 +44,7 @@ import kotlinx.coroutines.launch
 import ru.artyom.thebudsapp.ui.BudsAppViewModel
 import ru.artyom.thebudsapp.ui.appUiState
 import ru.artyom.thebudsapp.ui.mHomeScreen
-import ru.artyom.thebudsapp.ui.mSettingsScreen
+import ru.artyom.thebudsapp.ui.mWearablesScreen
 import ru.artyom.thebudsapp.ui.mTuningScreen
 import ru.artyom.thebudsapp.ui.navigation.BottomNavBarCustom
 import ru.artyom.thebudsapp.ui.navigation.NavigationActions
@@ -59,8 +53,6 @@ import ru.artyom.thebudsapp.ui.navigation.screens
 
 
 private lateinit var vibrator: Vibrator
-
-//fun BudsApp(
 
 fun getScreenOfRoute(route:String?): Screen{
     var retval: Screen = Screen.HomeScreen
@@ -76,15 +68,11 @@ fun BudsApp(budsAppViewModel : BudsAppViewModel = viewModel(),
             serviceStarted: MutableState<Boolean>,
             launchDemo: () -> Unit,
             toggleService: (Boolean)->Unit){
-    //val viewModel: BudsAppViewModel by viewModels()
 
     val budsUiState by budsAppViewModel.uiState.collectAsState()
     
     BudsAppNavigationWrapper(budsAppUIState = budsUiState,serviceStarted,launchDemo,toggleService)
 }
-
-
-
 
 @Composable
 fun BudsAppNavigationWrapper(
@@ -100,7 +88,6 @@ fun BudsAppNavigationWrapper(
         NavigationActions(navController)
     }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    //val currentDestination = navBackStackEntry?.destination?.route ?: Screen.HomeScreen.route
     val currentDestination = getScreenOfRoute(navBackStackEntry?.destination?.route)
     
 
@@ -134,7 +121,6 @@ fun BudsAppContent(
     modifier: Modifier = Modifier,
     budsAppUIState: appUiState,
     navController: NavHostController,
-    //currentDestination: String,
     serviceStarted: MutableState<Boolean>,
     launchDemo: () -> Unit,
     toogleService: (Boolean) -> Unit,
@@ -143,20 +129,11 @@ fun BudsAppContent(
     onDrawerClicked: () ->Unit = {}
 ) {
     val transition = updateTransition(targetState = currentDestination.title)
-    //val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
         modifier = Modifier,
-            //.nestedScroll(scrollBehavior.nestedScrollConnection),
-        //containerColor = MaterialTheme.colorScheme.primaryContainer,
-        //contentColor = Color.Transparent,
         contentWindowInsets = WindowInsets.statusBars,
-        topBar = { /*AnimatedContent(){*/
-                 BudsAppTopBar(currentDestination/*, scrollBehavior*/)
-                },
+        topBar = { BudsAppTopBar(currentDestination)},
         bottomBar =  {
-            /*BottomNavBar(
-                currentDestination = currentDestination.route,
-                navigateToDestination = navigateToDestination)*/
             BottomNavBarCustom(
                 currentDestination = currentDestination.route,
                 navigateToDestination = navigateToDestination)
@@ -169,8 +146,6 @@ fun BudsAppContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                //.verticalScroll(state = rememberScrollState())
-                //.background(MaterialTheme.colorScheme.surface)
         ) {
             BudsAppNavHost(
                 budsAppUIState = budsAppUIState,
@@ -185,9 +160,6 @@ fun BudsAppContent(
 }
 }
 
-
-
-
 @Composable
 fun BudsAppNavHost(
     budsAppUIState: appUiState,
@@ -201,26 +173,12 @@ fun BudsAppNavHost(
     NavHost(navController = navController,
         startDestination = Screen.HomeScreen.route,
         modifier = modifier,
-        /*enterTransition = {
-            fadeIn(animationSpec = tween(150))
-        },
-        exitTransition = {
-            fadeOut(animationSpec = tween(150)) /*+
-                    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(150)
-                    )*/
-        },
-        popEnterTransition = {
-            slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(150))
-        },
-        popExitTransition = {
-            slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(150))
-        }*/
     ) {
         composable(Screen.HomeScreen.route) {
             mHomeScreen(Screen.HomeScreen, serviceStarted,launchDemo, toogleService)
         }
-        composable(Screen.SettingsScreen.route) {
-            mSettingsScreen(Screen.SettingsScreen)
+        composable(Screen.WearablesScreen.route) {
+            mWearablesScreen(Screen.WearablesScreen)
         }
         composable(Screen.TuningScreen.route) {
             mTuningScreen(budsAppUIState)
@@ -230,23 +188,16 @@ fun BudsAppNavHost(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BudsAppTopBar(currentDestination: Screen/*, scrollBehavior: TopAppBarScrollBehavior*/){
+fun BudsAppTopBar(currentDestination: Screen){
     TopAppBar(
         modifier = Modifier
-            .background(MaterialTheme.colorScheme.primary)
-            //.height(dimensionResource(id = R.dimen.padding_bigger))
-        ,
-
-        /*scrollBehavior = scrollBehavior,*/
+            .background(MaterialTheme.colorScheme.primary),
         title = {
             val density = LocalDensity.current
             AnimatedContent(targetState = currentDestination.title,
                 transitionSpec ={
-                    fadeIn(animationSpec = tween(durationMillis = 200, delayMillis = 10, easing = FastOutLinearInEasing)) /*+
-                            slideInVertically(initialOffsetY = { with(density) { 30.dp.roundToPx() } }, animationSpec = tween(durationMillis = 270, easing = LinearEasing))*/ togetherWith
-
-                            fadeOut(animationSpec = tween(durationMillis = 200, delayMillis = 10, easing = FastOutLinearInEasing)) /*+
-                            slideOutVertically(targetOffsetY = { with(density) { (-30).dp.roundToPx() } }, animationSpec = tween(durationMillis = 120, easing = LinearEasing))*/
+                    fadeIn(animationSpec = tween(durationMillis = 200, delayMillis = 10, easing = FastOutLinearInEasing))  togetherWith
+                            fadeOut(animationSpec = tween(durationMillis = 200, delayMillis = 10, easing = FastOutLinearInEasing))
                 }
                 ) {
                 Text(text = stringResource(id = it))

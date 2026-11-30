@@ -35,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardColors
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -49,6 +50,7 @@ import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +62,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -68,7 +71,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import ru.artyom.thebudsapp.R
 import ru.artyom.thebudsapp.data.TuneParams
-import ru.artyom.thebudsapp.data.tuneTypes
+import ru.artyom.thebudsapp.data.TuneParamsAdapter
+import ru.artyom.thebudsapp.data.UserConfigStore
 import ru.artyom.thebudsapp.ui.navigation.Screen
 
 
@@ -77,14 +81,6 @@ fun mHomeScreen( curScreen: Screen,
                  serviceStarted: MutableState<Boolean>,
                  launchDemo: () -> Unit,
                  toogleService: (Boolean) -> Unit){
-    //paintTopAppBar(curScreen = curScreen)
-    //var toogleButton by remember {mutableStateOf(Color.Red)}
-    //var serviceStarted by remember {mutableStateOf(false)}
-
-    //Для нужд демонстрации
-
-    //
-
     //TODO: СДЕЛАТЬ ПРОСЬБУ ДОБАВИТЬ РАЗРЕШЕНИЯ У ПОЛЬЗОВАТЕЛЯ
     val buttonColor = if(serviceStarted.value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
     val buttonText = if(serviceStarted.value) R.string.ButtonOn else R.string.ButtonOff
@@ -134,28 +130,31 @@ fun mHomeScreen( curScreen: Screen,
 }
 
 @Composable
-fun mSettingsScreen(curScreen: Screen){
-    //paintTopAppBar(curScreen = curScreen)
-    Column(
-        verticalArrangement = Arrangement.Top,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 50.dp)
-    )
-    {
-
-
-
-    }
+fun mWearablesScreen(curScreen: Screen){
+    DeviceSettingsContent()
 }
 
 
 //@Preview
 @Composable
-fun mTuningScreen(/*curScreen: Screen*/appUiState: appUiState){
-
-    //paintTopAppBar(curScreen = curScreen)
-    var value by remember {mutableStateOf(false)}
+fun mTuningScreen(appUiState: appUiState){
+    val context = LocalContext.current
+    val configStore = remember(context) { UserConfigStore.getInstance(context) }
+    val storageState = configStore.state.collectAsState()
+    val storage by storageState
+    val parameters = remember(configStore, storageState) {
+        TuneParamsAdapter(storageState) { configStore.updateAsync(it) }
+    }
+    if (storage.loading) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+    storage.error?.let { error ->
+        Text(stringResource(error), modifier = Modifier.padding(dimensionResource(R.dimen.padding_medium)))
+        return
+    }
     LazyColumn(modifier= Modifier
         .fillMaxSize()
         .padding(
@@ -163,58 +162,41 @@ fun mTuningScreen(/*curScreen: Screen*/appUiState: appUiState){
             vertical = dimensionResource(id = R.dimen.padding_medium)
         )
     ) {
-        items(tuneTypes){ content->
+        items(parameters.groups){ content->
             ExpandableMenuList(paramlist = content.group,
-                               sectionName = content.title,
+                               sectionName = content.titleRes?.let { stringResource(it) } ?: content.title,
                                isExpanded = content.expandState,
                                appUiState = appUiState)
-            //Spacer(modifier = Modifier.Companion.size(10.dp))
-            //ExpandableContent(content.group,isExpanded = content.expandState)
         }
     }
 }
-/*
-@Preview(showBackground = true)
-@Composable
-fun mtunPreview(){
-
-}*/
-
 
 @Composable
 fun AnimDownButton(isExpanded: MutableState<Boolean>){
     val view = LocalView.current
-    //var isExpanded by remember {mutableStateOf(false)}
-    val transition = updateTransition(targetState = isExpanded)
+    val transition = updateTransition(targetState = isExpanded.value)
     val arrowRotationDegree by transition.animateFloat(label = "arrow") {
-            state -> if(state.value) 180f else 0f
+            state -> if(state) 180f else 0f
     }
-    /*IconButton(onClick = {
-        isExpanded.value = !isExpanded.value;
-        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-        }
-    ) {
         Icon(imageVector = Icons.Filled.KeyboardArrowDown,
             contentDescription = null,
             modifier = Modifier.rotate(arrowRotationDegree))
-    }*/
-    /*Box(modifier = Modifier.
-        pointerInput(Unit){
-            detectTapGestures(){
-                isExpanded.value = !isExpanded.value;
-                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            }
-        }
-    ){*/
-        Icon(imageVector = Icons.Filled.KeyboardArrowDown,
-            contentDescription = null,
-            modifier = Modifier.rotate(arrowRotationDegree))
-    /*}*/
 }
 
 @Composable
 fun ExpandableMenuList(paramlist: List<TuneParams<Any>>, sectionName: String, isExpanded: MutableState<Boolean>, appUiState: appUiState){
-    //var isExpanded by remember {mutableStateOf(false)}
+    ExpandableSection(sectionName, isExpanded) {
+        ExpandableContent(paramlist = paramlist, isExpanded = isExpanded, appUiState = appUiState)
+    }
+}
+
+@Composable
+fun ExpandableSection(
+    sectionName: String,
+    isExpanded: MutableState<Boolean>,
+    animateSizeChanges: Boolean = true,
+    content: @Composable () -> Unit
+) {
     val view = LocalView.current
 
     Card(colors = CardColors(
@@ -227,13 +209,13 @@ fun ExpandableMenuList(paramlist: List<TuneParams<Any>>, sectionName: String, is
     {
         Column(modifier= Modifier
             .fillMaxWidth()
-            //.padding(horizontal = dimensionResource(id = R.dimen.padding_small))
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessLow,
-                    //visibilityThreshold = IntSize(2, 2)
-                )
+            .then(
+                if (animateSizeChanges) Modifier.animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessLow,
+                    )
+                ) else Modifier
             )
         ) {
             Row(
@@ -263,10 +245,10 @@ fun ExpandableMenuList(paramlist: List<TuneParams<Any>>, sectionName: String, is
                         dampingRatio = Spring.DampingRatioLowBouncy,
                         stiffness = Spring.StiffnessLow,)
                     )
-                Text(text = sectionName, color = animColor.value)
+                Text(text = sectionName, color = animColor.value, modifier = Modifier.weight(1f))
                 AnimDownButton(isExpanded)
             }
-            ExpandableContent(paramlist = paramlist, isExpanded = isExpanded, appUiState = appUiState)
+            content()
         }
     }
 }
@@ -290,7 +272,6 @@ fun SelectionDialog(specificParam: TuneParams<Any>, showDialogState: MutableStat
             MaterialTheme.colorScheme.scrim,),
             modifier = Modifier
                 .fillMaxWidth()
-                //.padding(dimensionResource(id = R.dimen.padding_smallest))
                     ) {
             Column(modifier= Modifier
                 .padding(
@@ -298,15 +279,11 @@ fun SelectionDialog(specificParam: TuneParams<Any>, showDialogState: MutableStat
                     vertical = dimensionResource(id = R.dimen.padding_medium)),
                     verticalArrangement = Arrangement.SpaceAround) {
 
-                /*Text(//modifier = Modifier.padding(dimensionResource(id = R.dimen.padding_small)),
-                    text = specificParam.title,
-                    )*/
-                Text(text = specificParam.title,
+                Text(text = specificParam.titleRes?.let { stringResource(it) } ?: specificParam.title,
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(
                         top = dimensionResource(R.dimen.padding_smallest),
                         bottom = dimensionResource(R.dimen.padding_big))
-                    //color = MaterialTheme.colorScheme.primary
                     )
                 when (specificParam.specificParam) {
                     is MutableState<*> -> {
@@ -318,11 +295,10 @@ fun SelectionDialog(specificParam: TuneParams<Any>, showDialogState: MutableStat
 
                             is Float -> {
                                 TextField(
-                                    value =   String.format("%.2f",(specificParam.specificParam as MutableState<String>).value),//specificParam.specificParam as MutableState<Float>).value.toString()
+                                    value =   String.format("%.2f",(specificParam.specificParam as MutableState<String>).value),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     onValueChange = { newValue ->
                                         (specificParam.specificParam as MutableState<String>).value = newValue;
-                                        //(specificParam.specificParam as MutableState<String>).value = it
                                     })
 
                                 Slider(
@@ -351,7 +327,6 @@ fun ExpandableContent(paramlist: List<TuneParams<Any>>,
                       isExpanded: MutableState<Boolean>,
                       appUiState: appUiState,
                       /*coroutineScope: CoroutineScope*/) {
-    //var showDialog by remember {mutableStateOf(false)}
     var showDialogStates = paramlist.map { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope();
@@ -366,18 +341,12 @@ fun ExpandableContent(paramlist: List<TuneParams<Any>>,
     }
 
     AnimatedVisibility(visible = isExpanded.value, enter = enterTrans, exit = exitTrans) {
-        //TODO:
-        //Text(text = ",qwertyuiop[]asdfghjkl;'zxcvbnm,./", textAlign = TextAlign.Justify)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                //.padding(horizontal = 10.dp, vertical = 20.dp)
-                //.padding(dimensionResource(id = R.dimen.padding_small))
         ) {
-            //.padding(horizontal = 10.dp, vertical = 20.dp)
             paramlist.forEachIndexed { index,
                                        param ->
-                //Card(modifier = Modifier.fillMaxSize() , shape = CardDefaults.outlinedShape) {
                 Box(modifier = Modifier
                     .padding(
                         start = dimensionResource(R.dimen.padding_small),
@@ -391,8 +360,7 @@ fun ExpandableContent(paramlist: List<TuneParams<Any>>,
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceAround
                     ) {
-                        Text(text = param.title)
-                        //Spacer(modifier = Modifier.width(20.dp))
+                        Text(text = param.titleRes?.let { stringResource(it) } ?: param.title)
                         Spacer(modifier = Modifier.weight(1f))
                         when (param.specificParam) {
                             is MutableState<*> -> {
@@ -401,7 +369,7 @@ fun ExpandableContent(paramlist: List<TuneParams<Any>>,
 
                                     is Boolean -> {
                                         Box(){
-                                        Switch(//modifier = Modifier.padding(dimensionResource(id = R.dimen.padding_small)),
+                                        Switch(
                                             checked = state,
                                             onCheckedChange = {
                                                 (param.specificParam as MutableState<Boolean>).value =
@@ -412,12 +380,9 @@ fun ExpandableContent(paramlist: List<TuneParams<Any>>,
 
                                     is Float -> {
                                         Box(modifier = Modifier
-                                            //.padding(dimensionResource(id = R.dimen.padding_small))
                                             .clickable {
                                                 showDialogStates[index].value = true;
-                                                //appUiState.showDialogStates[index].value = true;
                                             }) {
-                                            //Text(text = (param.specificParam as MutableState<Float>).value.toString() );
                                             Text(
                                                 text = (String.format(
                                                     "%.2f",
@@ -430,7 +395,6 @@ fun ExpandableContent(paramlist: List<TuneParams<Any>>,
                                     is String -> {
                                         Box(modifier = Modifier.clickable {
                                             showDialogStates[index].value = true;
-                                            //appUiState.showDialogStates[index].value = true;
                                         }) {
                                             Text(text = (param.specificParam as MutableState<String>).value)
                                         }
@@ -441,30 +405,20 @@ fun ExpandableContent(paramlist: List<TuneParams<Any>>,
                         }
                     }
                 }
-                //}
-
             }
         }
-        //LaunchedEffect(key1 = appUiState.showDialogStates) {
-            //scope.launch {
                 paramlist.forEachIndexed { index, content ->
                 if (showDialogStates[index].value == true) {
                     SelectionDialog(paramlist[index], showDialogStates[index]);
                     }
                 }
-            //}
-        //}
     }
 }
-
-
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun paintTopAppBar(curScreen: Screen) {
     TopAppBar(
-        //modifier = Modifier,
         colors = TopAppBarColors(
             MaterialTheme.colorScheme.primary,
             MaterialTheme.colorScheme.secondary,
@@ -473,9 +427,7 @@ fun paintTopAppBar(curScreen: Screen) {
             MaterialTheme.colorScheme.surface
         ),
         title = {
-            //Text(text = curScreen?.title ?: "Наушники")
             Text(text = stringResource(id = curScreen.title))
-
         },
         scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     )
